@@ -53,25 +53,32 @@ export function VerseNavigatorPanel({
   book,
   chapterNumber,
   activeVerse,
-  preferMeiji,
+  preferMeiji = false,
   onSelectVerse,
+  align = "start",
+  initialVerseCounts,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   anchorRef: React.RefObject<HTMLElement | null>;
-  book: BookName;
-  chapterNumber: number;
-  activeVerse: number;
-  preferMeiji: boolean;
-  onSelectVerse: (verse: number) => void;
+  book?: BookName;
+  chapterNumber?: number;
+  activeVerse?: number;
+  preferMeiji?: boolean;
+  onSelectVerse?: (verse: number) => void;
+  align?: "start" | "center";
+  initialVerseCounts?: Record<BookName, number[]>;
 }) {
+  const hasCurrent = book !== undefined && chapterNumber !== undefined;
+  const defaultBook: BookName = book ?? "Genesis";
+
   const [verseCounts, setVerseCounts] = useState<Record<
     BookName,
     number[]
-  > | null>(null);
+  > | null>(initialVerseCounts ?? null);
   const [recentPassages, setRecentPassages] = useState<RecentPassage[]>([]);
   const [bookmarks, setBookmarks] = useState<VerseBookmark[]>([]);
-  const [selectedBook, setSelectedBook] = useState(book);
+  const [selectedBook, setSelectedBook] = useState<BookName>(defaultBook);
   const [selectedChapter, setSelectedChapter] = useState<number | null>(null);
   const [language, setLanguage] = useState<"en" | "ja">(() => {
     try {
@@ -96,6 +103,7 @@ export function VerseNavigatorPanel({
   const pendingFocus = useRef<number | "current" | null>(null);
 
   useEffect(() => {
+    if (initialVerseCounts) return;
     let active = true;
     loadVerseCounts().then((counts) => {
       if (active) setVerseCounts(counts);
@@ -103,23 +111,28 @@ export function VerseNavigatorPanel({
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialVerseCounts]);
 
   useEffect(() => {
     if (open) {
-      setSelectedBook(book);
+      setSelectedBook(defaultBook);
       setQuery("");
       setSelectedChapter(null);
       setRecentPassages(
         readRecentPassages()
           .filter(
-            (item) => !(item.book === book && item.chapter === chapterNumber),
+            (item) =>
+              !(
+                hasCurrent &&
+                item.book === book &&
+                item.chapter === chapterNumber
+              ),
           )
           .slice(0, 3),
       );
       setBookmarks(readBookmarks().slice(0, 4));
     }
-  }, [open, book, chapterNumber]);
+  }, [open, book, chapterNumber, defaultBook, hasCurrent]);
 
   const filter = normalizeJapaneseSearch(query);
   const testament = testamentFor(selectedBook);
@@ -178,7 +191,8 @@ export function VerseNavigatorPanel({
     }
   }, [open, selectedBook, query, language]);
 
-  const current = selectedBook === book && selectedChapter === chapterNumber;
+  const current =
+    hasCurrent && selectedBook === book && selectedChapter === chapterNumber;
   const label =
     "flex min-h-11 shrink-0 flex-wrap items-center px-3 pt-1 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase sm:px-4";
   const cell =
@@ -201,7 +215,7 @@ export function VerseNavigatorPanel({
     >
       <PopoverContent
         anchor={anchorRef}
-        align="start"
+        align={align}
         sideOffset={8}
         aria-label="Choose a passage"
         initialFocus={() => {
@@ -238,17 +252,19 @@ export function VerseNavigatorPanel({
               className="w-full min-w-0 text-base outline-none placeholder:text-sm sm:text-sm"
             />
           </label>
-          <button
-            type="button"
-            className="flex min-h-9 max-w-1/2 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/15"
-            aria-label={`Show verses for current passage, ${japanese ? japaneseNames[book] : book} ${chapterNumber}:${activeVerse}`}
-            onClick={() => showPassage(book, chapterNumber)}
-          >
-            <LocateFixed aria-hidden className="size-4 shrink-0" />
-            <span>
-              {bookLabel(book)} {chapterNumber}:{activeVerse}
-            </span>
-          </button>
+          {hasCurrent && (
+            <button
+              type="button"
+              className="flex min-h-9 max-w-1/2 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/15"
+              aria-label={`Show verses for current passage, ${japanese ? japaneseNames[book] : book} ${chapterNumber}:${activeVerse ?? 1}`}
+              onClick={() => showPassage(book, chapterNumber)}
+            >
+              <LocateFixed aria-hidden className="size-4 shrink-0" />
+              <span>
+                {bookLabel(book)} {chapterNumber}:{activeVerse ?? 1}
+              </span>
+            </button>
+          )}
         </div>
 
         {bookmarks.length > 0 && !filter && (
@@ -262,7 +278,9 @@ export function VerseNavigatorPanel({
             </span>
             {bookmarks.map((item) => {
               const isSameChapter =
-                item.book === book && item.chapter === chapterNumber;
+                hasCurrent &&
+                item.book === book &&
+                item.chapter === chapterNumber;
               return (
                 <Link
                   key={`${item.book}-${item.chapter}-${item.verse}`}
@@ -273,7 +291,7 @@ export function VerseNavigatorPanel({
                   prefetch={false}
                   onNavigate={(event) => {
                     onOpenChange(false);
-                    if (isSameChapter) {
+                    if (isSameChapter && onSelectVerse) {
                       event.preventDefault();
                       onSelectVerse(item.verse);
                     }
@@ -329,7 +347,9 @@ export function VerseNavigatorPanel({
                 setQuery("");
                 if (group !== testament) {
                   setSelectedBook(
-                    group === testamentFor(book) ? book : group.books[0],
+                    hasCurrent && group === testamentFor(book)
+                      ? book
+                      : group.books[0],
                   );
                   setSelectedChapter(null);
                 }
@@ -392,7 +412,9 @@ export function VerseNavigatorPanel({
                   ref={name === selectedBook ? selectedBookRef : undefined}
                   aria-label={japanese ? japaneseNames[name] : name}
                   lang={language}
-                  aria-current={name === book ? "true" : undefined}
+                  aria-current={
+                    hasCurrent && name === book ? "true" : undefined
+                  }
                   aria-pressed={name === selectedBook}
                   className="flex min-h-11 w-full items-center justify-between gap-1 rounded-lg px-1.5 py-1 text-left text-[13px] font-medium wrap-anywhere transition-colors hover:bg-muted aria-pressed:bg-primary/12 aria-pressed:text-primary sm:px-3 sm:text-sm"
                   onClick={() => showPassage(name, null)}
@@ -403,7 +425,7 @@ export function VerseNavigatorPanel({
                       {testamentFor(name) === testaments[0] ? "OT" : "NT"}
                     </span>
                   )}
-                  {!filter && name === book && (
+                  {!filter && hasCurrent && name === book && (
                     <Bookmark
                       aria-label="Current book"
                       className="size-3.5 shrink-0 fill-primary text-primary"
@@ -460,7 +482,7 @@ export function VerseNavigatorPanel({
                     )}
                     onNavigate={(event) => {
                       onOpenChange(false);
-                      if (current) {
+                      if (current && onSelectVerse) {
                         event.preventDefault();
                         onSelectVerse(1);
                       }
@@ -526,7 +548,9 @@ export function VerseNavigatorPanel({
                     className={cell}
                     aria-label={`Chapter ${index + 1}`}
                     aria-current={
-                      selectedBook === book && index + 1 === chapterNumber
+                      hasCurrent &&
+                      selectedBook === book &&
+                      index + 1 === chapterNumber
                         ? "page"
                         : undefined
                     }
@@ -560,7 +584,7 @@ export function VerseNavigatorPanel({
                         }
                         onNavigate={(event) => {
                           onOpenChange(false);
-                          if (current) {
+                          if (current && onSelectVerse) {
                             event.preventDefault();
                             onSelectVerse(verse);
                           }

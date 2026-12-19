@@ -236,9 +236,7 @@ export function adjacentChapter(
 export function chapterPath(book: BookName, chapterNumber: number): string {
   return book !== "John"
     ? `/${bookSlug(book)}/${chapterNumber}/`
-    : chapterNumber === 1
-      ? "/"
-      : `/${chapterNumber}/`;
+    : `/${chapterNumber}/`;
 }
 
 export function chapterHref(

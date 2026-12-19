@@ -121,7 +121,7 @@ describe("chapter helpers", () => {
     const verseCounts = JSON.parse(
       fs.readFileSync(path.join(root, "src/data/verse-counts.json"), "utf8"),
     );
-    assert.equal(chapterPath("John", 1), "/");
+    assert.equal(chapterPath("John", 1), "/1/");
     assert.equal(chapterPath("John", 3), "/3/");
     assert.equal(chapterPath("1 Corinthians", 13), "/1-corinthians/13/");
 
@@ -189,8 +189,8 @@ describe("chapter helpers", () => {
   it("formats chapterHref without leaking ?ed=meiji onto Old Testament links", () => {
     assert.equal(chapterHref("Genesis", 1, true), "/genesis/1/");
     assert.equal(chapterHref("Malachi", 4, true), "/malachi/4/");
-    assert.equal(chapterHref("John", 1, false), "/");
-    assert.equal(chapterHref("John", 1, true), "/?ed=meiji");
+    assert.equal(chapterHref("John", 1, false), "/1/");
+    assert.equal(chapterHref("John", 1, true), "/1/?ed=meiji");
     assert.equal(chapterHref("John", 3, true), "/3/?ed=meiji");
     assert.equal(chapterHref("Mark", 16, true), "/mark/16/?ed=meiji");
     assert.equal(chapterHref("Mark", 16, false), "/mark/16/");

@@ -619,7 +619,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
             <Link
               href="/"
               className="hidden shrink-0 items-baseline gap-2 whitespace-nowrap transition-opacity hover:opacity-80 sm:flex"
-              title="Seisho Study — Home (John 1)"
+              title="Seisho Study — Home"
             >
               <span className="font-en-serif text-base font-medium text-foreground">
                 Seisho Study

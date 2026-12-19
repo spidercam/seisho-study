@@ -1,0 +1,515 @@
+"use client";
+
+import { ArrowRight, RotateCw, Search, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type * as React from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { HighlightedText } from "@/components/highlighted-text";
+import japaneseNames from "@/data/japanese-book-names.json";
+import {
+  type SearchHit,
+  useScriptureSearch,
+} from "@/hooks/use-scripture-search";
+import {
+  type BookName,
+  chapterHref,
+  type ParsedReference,
+  testamentFor,
+  testaments,
+  verseHash,
+} from "@/lib/chapter";
+import { cn } from "@/lib/utils";
+
+export function HomeSearchBar({
+  verseCounts,
+}: {
+  verseCounts: Record<BookName, number[]>;
+}) {
+  const router = useRouter();
+  const [activated, setActivated] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const {
+    query,
+    setQuery,
+    trimmedQuery,
+    scope,
+    setScope,
+    searchTranslation,
+    setSearchTranslation,
+    searchJaEdition,
+    setSearchJaEdition,
+    isJaQuery,
+    searchTerms,
+    referenceJump,
+    hits,
+    truncated,
+    loading,
+    loadError,
+    totalLoaded,
+    totalExpected,
+    retry,
+    showMore,
+  } = useScriptureSearch({
+    enabled: activated,
+    initialVerseCounts: verseCounts,
+  });
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, scope, searchTranslation, searchJaEdition]);
+
+  // Global '/' and Cmd/Ctrl+K shortcuts focus the homepage search bar
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        setActivated(true);
+        setPanelOpen(true);
+        inputRef.current?.focus();
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"][data-open]'))
+      ) {
+        return;
+      }
+      if (event.key === "/") {
+        event.preventDefault();
+        setActivated(true);
+        setPanelOpen(true);
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Close results popover when clicking outside the search container
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setPanelOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [panelOpen]);
+
+  const navigateToReference = useCallback(
+    (ref: ParsedReference) => {
+      setPanelOpen(false);
+      const openInMeiji =
+        searchJaEdition === "meiji" && testamentFor(ref.book) === testaments[1];
+      router.push(
+        chapterHref(ref.book, ref.chapter, openInMeiji) +
+          verseHash(ref.verse ?? 1),
+      );
+    },
+    [router, searchJaEdition],
+  );
+
+  const navigateToHit = useCallback(
+    (hit: SearchHit) => {
+      setPanelOpen(false);
+      router.push(
+        chapterHref(hit.book, hit.chapter, hit.openInMeiji) +
+          verseHash(hit.verse),
+      );
+    },
+    [router],
+  );
+
+  const totalNavigable = hits.length + (referenceJump ? 1 : 0);
+
+  const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") {
+      setPanelOpen(false);
+      inputRef.current?.blur();
+      return;
+    }
+    if (totalNavigable === 0) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setPanelOpen(true);
+      const next = (activeIndex + 1) % totalNavigable;
+      setActiveIndex(next);
+      listRef.current?.children[next]?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setPanelOpen(true);
+      const next = (activeIndex - 1 + totalNavigable) % totalNavigable;
+      setActiveIndex(next);
+      listRef.current?.children[next]?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (referenceJump && activeIndex === 0) {
+        navigateToReference(referenceJump);
+        return;
+      }
+      const hitIdx = referenceJump ? activeIndex - 1 : activeIndex;
+      const selected = hits[hitIdx];
+      if (selected) navigateToHit(selected);
+    }
+  };
+
+  const showResults = panelOpen && trimmedQuery.length > 0;
+
+  return (
+    <div ref={containerRef} className="relative mx-auto w-full max-w-2xl">
+      <div
+        className={cn(
+          "flex items-center gap-2.5 rounded-2xl border bg-card px-4 py-1.5 shadow-sm transition-all",
+          panelOpen
+            ? "border-primary/70 ring-4 ring-primary/12"
+            : "border-border/90 hover:border-primary/50",
+        )}
+      >
+        <Search
+          aria-hidden
+          className="size-4.5 shrink-0 text-muted-foreground"
+        />
+        <input
+          ref={inputRef}
+          type="search"
+          value={query}
+          onFocus={() => {
+            setActivated(true);
+            setPanelOpen(true);
+          }}
+          onChange={(event) => {
+            setActivated(true);
+            setPanelOpen(true);
+            setQuery(event.target.value);
+          }}
+          onKeyDown={handleInputKeyDown}
+          placeholder="Search words or a reference"
+          aria-label="Search Japanese or English scripture"
+          aria-controls="home-search-results"
+          className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-[0.95rem]"
+        />
+        {query ? (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              setQuery("");
+              inputRef.current?.focus();
+            }}
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        ) : (
+          <kbd
+            aria-hidden
+            className="hidden shrink-0 rounded-md border border-border/80 bg-muted/70 px-1.5 py-0.5 font-mono text-[0.7rem] text-muted-foreground sm:inline-block"
+          >
+            /
+          </kbd>
+        )}
+      </div>
+
+      {/* Live dropdown results panel */}
+      {showResults && (
+        <div
+          id="home-search-results"
+          className="absolute right-0 left-0 z-40 mt-2 flex max-h-[min(68dvh,34rem)] flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl"
+        >
+          {/* Filter bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/35 px-3.5 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div
+                className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
+                role="group"
+                aria-label="Search scope"
+              >
+                {(
+                  [
+                    ["all", "All"],
+                    ["nt", "NT"],
+                    ["ot", "OT"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={scope === id}
+                    onClick={() => setScope(id)}
+                    className={cn(
+                      "rounded-md px-2 py-1 font-medium transition-colors",
+                      scope === id
+                        ? "bg-popover text-primary shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {scope !== "ot" && (
+                <div
+                  className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
+                  role="group"
+                  aria-label="New Testament Japanese edition"
+                >
+                  {(
+                    [
+                      ["taisho", "Taishō"],
+                      ["meiji", "Meiji"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={searchJaEdition === id}
+                      onClick={() => setSearchJaEdition(id)}
+                      className={cn(
+                        "rounded-md px-2 py-1 font-medium transition-colors",
+                        searchJaEdition === id
+                          ? "bg-popover text-primary shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div
+                className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
+                role="group"
+                aria-label="English translation"
+              >
+                {(["KJV", "BSB"] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={searchTranslation === id}
+                    onClick={() => setSearchTranslation(id)}
+                    className={cn(
+                      "rounded-md px-2 py-1 font-medium transition-colors",
+                      searchTranslation === id
+                        ? "bg-popover text-primary shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {id}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-muted-foreground tabular-nums">
+              {loadError ? (
+                <>
+                  <span>Index failed</span>
+                  <button
+                    type="button"
+                    onClick={retry}
+                    className="inline-flex items-center gap-1 rounded border border-border bg-popover px-2 py-0.5 font-medium text-foreground hover:bg-muted"
+                  >
+                    <RotateCw aria-hidden className="size-3" />
+                    Retry
+                  </button>
+                </>
+              ) : loading ? (
+                <span>
+                  Searching ({totalLoaded}/{totalExpected})…
+                </span>
+              ) : (
+                <span>
+                  {hits.length}
+                  {truncated ? "+" : ""} matches
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Results list */}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-2.5">
+            {!referenceJump && !isJaQuery && trimmedQuery.length < 2 ? (
+              <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                Type at least 2 characters for English search, or enter a
+                reference like <span className="font-medium">John 3:16</span>.
+              </p>
+            ) : !referenceJump && hits.length === 0 ? (
+              <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                {loading ? "Searching 31,102 verses…" : "No matching verses."}
+              </p>
+            ) : (
+              <>
+                <ul
+                  ref={listRef}
+                  aria-label="Search results"
+                  className="space-y-1 text-left"
+                >
+                  {referenceJump && (
+                    <li id="home-search-hit-ref">
+                      <Link
+                        href={
+                          chapterHref(
+                            referenceJump.book,
+                            referenceJump.chapter,
+                            searchJaEdition === "meiji" &&
+                              testamentFor(referenceJump.book) ===
+                                testaments[1],
+                          ) + verseHash(referenceJump.verse ?? 1)
+                        }
+                        prefetch={false}
+                        aria-current={activeIndex === 0 ? "true" : undefined}
+                        onMouseEnter={() => setActiveIndex(0)}
+                        onNavigate={() => setPanelOpen(false)}
+                        className={cn(
+                          "flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 transition-colors focus-visible:outline-none",
+                          activeIndex === 0
+                            ? "bg-primary/10 ring-1 ring-primary/40"
+                            : "hover:bg-primary/10",
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <span className="text-[0.65rem] font-semibold tracking-wider text-primary uppercase">
+                            Jump to passage
+                          </span>
+                          <p className="mt-0.5 text-sm font-semibold text-foreground">
+                            {referenceJump.book} {referenceJump.chapter}
+                            {referenceJump.verse !== undefined
+                              ? `:${referenceJump.verse}`
+                              : ""}
+                            <span
+                              lang="ja"
+                              className="ml-2 font-serif text-xs font-normal text-muted-foreground"
+                            >
+                              {japaneseNames[referenceJump.book]}
+                            </span>
+                          </p>
+                        </div>
+                        <ArrowRight
+                          aria-hidden
+                          className="size-4 shrink-0 text-primary"
+                        />
+                      </Link>
+                    </li>
+                  )}
+
+                  {hits.map((hit, idx) => {
+                    const navIdx = referenceJump ? idx + 1 : idx;
+                    const verseLabel = hit.endVerse
+                      ? `${hit.verse}–${hit.endVerse}`
+                      : String(hit.verse);
+                    const selected = navIdx === activeIndex;
+
+                    return (
+                      <li
+                        key={`${hit.book}-${hit.chapter}-${hit.verse}`}
+                        id={`home-search-hit-${idx}`}
+                      >
+                        <Link
+                          href={
+                            chapterHref(
+                              hit.book,
+                              hit.chapter,
+                              hit.openInMeiji,
+                            ) + verseHash(hit.verse)
+                          }
+                          prefetch={false}
+                          aria-current={selected ? "true" : undefined}
+                          onMouseEnter={() => setActiveIndex(navIdx)}
+                          onNavigate={() => setPanelOpen(false)}
+                          className={cn(
+                            "block rounded-xl px-3.5 py-2.5 transition-colors focus-visible:outline-none",
+                            selected
+                              ? "bg-muted/90 ring-1 ring-primary/30"
+                              : "hover:bg-muted/75 focus-visible:bg-muted/80",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-primary">
+                              {hit.book} {hit.chapter}:{verseLabel}
+                            </span>
+                            {hit.matchedIn === "reading" && (
+                              <span className="rounded bg-secondary px-1.5 py-0.5 text-[0.65rem] font-medium text-secondary-foreground">
+                                Reading match
+                              </span>
+                            )}
+                          </div>
+                          <p
+                            lang="ja"
+                            className="mt-1 line-clamp-2 font-serif text-sm leading-relaxed text-foreground"
+                          >
+                            <HighlightedText
+                              text={hit.ja}
+                              terms={hit.matchedIn === "ja" ? searchTerms : []}
+                            />
+                          </p>
+                          {hit.readingMatch && (
+                            <p
+                              lang="ja"
+                              className="mt-0.5 line-clamp-1 font-serif text-xs text-muted-foreground"
+                            >
+                              <HighlightedText
+                                text={hit.readingMatch}
+                                terms={searchTerms}
+                              />
+                            </p>
+                          )}
+                          <p
+                            lang="en"
+                            className="mt-0.5 line-clamp-2 font-en-serif text-xs leading-relaxed text-muted-foreground"
+                          >
+                            <HighlightedText
+                              text={hit.en}
+                              terms={hit.matchedIn === "en" ? searchTerms : []}
+                            />
+                          </p>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {truncated && (
+                  <div className="mt-2 flex justify-center pb-1">
+                    <button
+                      type="button"
+                      onClick={showMore}
+                      className="rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-muted"
+                    >
+                      Show more matches
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

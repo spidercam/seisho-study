@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { chapterPath } from "@/lib/chapter";
 import { cn } from "@/lib/utils";
 
 export default function NotFound() {
@@ -12,13 +13,19 @@ export default function NotFound() {
         404
       </h1>
       <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-        That passage or page could not be found. Browse any chapter of the Old
-        or New Testament from the reader.
+        That passage or page could not be found. Return to the homepage to
+        search or choose any book, chapter, and verse.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/"
           className={cn(buttonVariants({ variant: "default", size: "lg" }))}
+        >
+          Home
+        </Link>
+        <Link
+          href={chapterPath("John", 1)}
+          className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
         >
           Read John 1
         </Link>
@@ -27,12 +34,6 @@ export default function NotFound() {
           className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
         >
           All 66 Books
-        </Link>
-        <Link
-          href="/genesis/1/"
-          className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
-        >
-          Read Genesis 1
         </Link>
       </div>
     </main>

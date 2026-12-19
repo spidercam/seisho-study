@@ -1,5 +1,103 @@
 import { expect, test } from "@playwright/test";
 
+test.describe("Seisho Study homepage E2E", () => {
+  test("opens the passage selection menu from the centered link and navigates to book, chapter, and verse", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Seisho Study",
+    );
+
+    const trigger = page.getByRole("button", {
+      name: "Select by book, chapter, or verse",
+    });
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+
+    const popup = page.getByLabel("Choose a passage");
+    await expect(popup).toBeVisible();
+
+    // Switch to New Testament, select Romans -> Chapter 8 -> Verse 28
+    await popup
+      .getByRole("group", { name: "Testament" })
+      .getByRole("button", { name: /New Testament/ })
+      .click();
+    await popup.getByRole("button", { name: "Romans", exact: true }).click();
+    await popup.getByRole("button", { name: "Chapter 8", exact: true }).click();
+    await popup.getByRole("link", { name: "Verse 28", exact: true }).click();
+
+    await expect(page).toHaveURL(/\/romans\/8\/#v28$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Epistle to the Romans",
+    );
+    expect(errors).toEqual([]);
+  });
+
+  test("inline search bar supports verse reference jump and full-text Japanese/English search", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const searchInput = page.getByRole("searchbox", {
+      name: "Search Japanese or English scripture",
+    });
+    await expect(searchInput).toBeVisible();
+
+    // Katakana query highlights hiragana reading match
+    await searchInput.fill("ハジメ");
+    await expect(page.locator("#home-search-hit-0 mark").first()).toBeVisible();
+
+    // Direct verse reference jump with Enter
+    await searchInput.fill("John 3:16");
+    await expect(page.locator("#home-search-hit-ref a")).toContainText(
+      "John 3:16",
+    );
+    await searchInput.press("Enter");
+    await expect(page).toHaveURL(/\/3\/#v16$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Gospel of John",
+    );
+  });
+
+  test("renders homepage and selection popup on mobile without horizontal overflow", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    await expect(
+      page.getByRole("searchbox", {
+        name: "Search Japanese or English scripture",
+      }),
+    ).toBeVisible();
+
+    const trigger = page.getByRole("button", {
+      name: "Select by book, chapter, or verse",
+    });
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+
+    const popup = page.getByLabel("Choose a passage");
+    await expect(popup).toBeVisible();
+    await popup.getByRole("button", { name: "Psalms", exact: true }).click();
+    await popup
+      .getByRole("button", { name: "Chapter 23", exact: true })
+      .click();
+    await expect(
+      popup.getByRole("link", { name: "Read chapter" }),
+    ).toBeVisible();
+
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflow).toBe(false);
+  });
+});
+
 test.describe("Seisho Study reader E2E", () => {
   test("renders John 1 without console/page errors and opens a gloss popover with save", async ({
     page,
@@ -7,7 +105,7 @@ test.describe("Seisho Study reader E2E", () => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
 
-    await page.goto("/");
+    await page.goto("/1/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       "Gospel of John",
     );
@@ -43,7 +141,7 @@ test.describe("Seisho Study reader E2E", () => {
   test("switches editions (Taishō ↔ Meiji) and English translation (KJV ↔ BSB)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/1/");
 
     // Right parallel column only offers English translations (KJV / BSB)
     const englishGroup = page.getByRole("group", {
@@ -74,7 +172,7 @@ test.describe("Seisho Study reader E2E", () => {
   test("search supports verse reference jump, multi-word search, and katakana reading highlight", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/1/");
 
     // Open search with '/'
     await page.keyboard.press("/");
@@ -104,7 +202,7 @@ test.describe("Seisho Study reader E2E", () => {
   test("bookmarks a verse, opens shortcuts dialog (?), and toggles vertical Japanese mode", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/1/");
 
     // Bookmark verse 1
     const bookmarkBtn = page.getByRole("button", {
@@ -138,7 +236,7 @@ test.describe("Seisho Study reader E2E", () => {
   test("highlights corresponding words bidirectionally on hover across Taishō/Meiji and KJV/BSB", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/1/");
 
     const verse1 = page.locator("#v1");
     // Wait for glosses to load so aligned English words render
@@ -187,7 +285,7 @@ test.describe("Seisho Study reader E2E", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
+    await page.goto("/1/");
 
     // Desktop-only buttons are hidden; hamburger menu button is visible
     const menuBtn = page.getByRole("button", { name: "Open reader menu" });

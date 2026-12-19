@@ -13,37 +13,11 @@ import {
 import { buildMetadata, JsonLd, OG_IMAGE, SITE_NAME } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
-export function chapterMetadata(
-  book: BookName,
-  chapter: string,
-  options?: { isHome?: boolean },
-): Metadata {
+export function chapterMetadata(book: BookName, chapter: string): Metadata {
   const jaBook = getJapaneseBookTitle(book);
   const meijiBook = meijiBookNames[book];
   const isNewTestament = testamentFor(book) === testaments[1];
   const canonical = chapterPath(book, Number(chapter));
-
-  if (options?.isHome) {
-    return buildMetadata({
-      title: "Seisho Study — Classical Japanese Bible (文語訳聖書) & KJV/BSB",
-      description:
-        "Read the complete classical Japanese Bible (文語訳聖書 — Meiji 1880 & Taishō 1917) verse by verse alongside the King James Version or Berean Standard Bible, with furigana and dictionary glosses.",
-      canonical: "/",
-      type: "website",
-      keywords: [
-        "classical Japanese Bible",
-        "bungo Bible",
-        "文語訳聖書",
-        "大正改訳",
-        "明治元訳",
-        "Japanese English parallel Bible",
-        "Japanese Bible with furigana",
-        "Seisho Study",
-        "KJV Japanese Bible",
-        "BSB Japanese Bible",
-      ],
-    });
-  }
 
   const jaLabel = jaBook ? ` (${jaBook} ${chapter}章)` : "";
   const editionsNote = isNewTestament
@@ -72,11 +46,7 @@ export function chapterMetadata(
   });
 }
 
-export function renderChapter(
-  book: BookName,
-  chapter: string,
-  options?: { isHome?: boolean },
-) {
+export function renderChapter(book: BookName, chapter: string) {
   const data = getChapterPageData(book, Number(chapter));
   if (!data) notFound();
 
@@ -85,21 +55,6 @@ export function renderChapter(
   const jaBook = data.edition.book;
   const bookFirstUrl = `${SITE_URL}${chapterPath(book, 1)}`;
   const graph: Record<string, unknown>[] = [];
-
-  if (options?.isHome) {
-    graph.push({
-      "@type": "WebSite",
-      name: SITE_NAME,
-      alternateName: [
-        "文語訳聖書",
-        "Classical Japanese & English Parallel Bible",
-      ],
-      url: `${SITE_URL}/`,
-      description:
-        "Read the complete classical Japanese Bible (文語訳聖書 — Meiji 1880 & Taishō 1917) verse by verse alongside the King James Version or Berean Standard Bible.",
-      inLanguage: ["ja", "en"],
-    });
-  }
 
   graph.push(
     {
