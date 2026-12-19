@@ -4,13 +4,20 @@ import { Reader } from "@/components/reader";
 import { getChapterPageData, getJapaneseBookTitle } from "@/lib/book";
 import {
   type BookName,
+  bookPath,
   bookTitle,
   chapterPath,
   meijiBookNames,
   testamentFor,
   testaments,
 } from "@/lib/chapter";
-import { buildMetadata, JsonLd, OG_IMAGE, SITE_NAME } from "@/lib/seo";
+import {
+  buildMetadata,
+  CREATOR_PERSON,
+  JsonLd,
+  OG_IMAGE,
+  SITE_NAME,
+} from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 export function chapterMetadata(book: BookName, chapter: string): Metadata {
@@ -53,7 +60,7 @@ export function renderChapter(book: BookName, chapter: string) {
   const canonical = chapterPath(book, data.chapterNumber);
   const fullUrl = `${SITE_URL}${canonical}`;
   const jaBook = data.edition.book;
-  const bookFirstUrl = `${SITE_URL}${chapterPath(book, 1)}`;
+  const bookUrl = `${SITE_URL}${bookPath(book)}`;
   const graph: Record<string, unknown>[] = [];
 
   graph.push(
@@ -68,11 +75,13 @@ export function renderChapter(book: BookName, chapter: string) {
       mainEntityOfPage: fullUrl,
       image: OG_IMAGE.url,
       inLanguage: ["ja", "en"],
+      author: CREATOR_PERSON,
+      creator: CREATOR_PERSON,
       isPartOf: {
         "@type": "Book",
         name: bookTitle(book),
         alternateName: jaBook || undefined,
-        url: bookFirstUrl,
+        url: bookUrl,
       },
       publisher: {
         "@type": "Organization",
@@ -99,7 +108,7 @@ export function renderChapter(book: BookName, chapter: string) {
           "@type": "ListItem",
           position: 3,
           name: bookTitle(book),
-          item: bookFirstUrl,
+          item: bookUrl,
         },
         {
           "@type": "ListItem",

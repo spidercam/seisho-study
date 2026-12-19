@@ -3,6 +3,13 @@ import { SITE_URL, withBasePath } from "@/lib/site";
 
 export const SITE_NAME = "Seisho Study";
 
+export const CREATOR_PERSON = {
+  "@type": "Person",
+  "@id": "https://cammorgan.com/#person",
+  name: "Cameron Morgan",
+  url: "https://cammorgan.com/",
+} as const;
+
 export const OG_IMAGE = {
   url: `${SITE_URL}${withBasePath("/og-image.png")}`,
   width: 1200,

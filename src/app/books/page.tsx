@@ -1,15 +1,17 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getJapaneseBookTitle, getVerseCounts } from "@/lib/book";
 import {
   bookNames,
+  bookPath,
   bookSlug,
   bookTitle,
   chapterPath,
   testaments,
 } from "@/lib/chapter";
-import { buildMetadata, JsonLd, SITE_NAME } from "@/lib/seo";
+import { buildMetadata, CREATOR_PERSON, JsonLd, SITE_NAME } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 const title = `Books of the Bible (文語訳聖書 全66巻) | ${SITE_NAME}`;
@@ -51,6 +53,8 @@ export default function BooksIndexPage() {
         description,
         url: `${SITE_URL}/books/`,
         inLanguage: ["ja", "en"],
+        author: CREATOR_PERSON,
+        creator: CREATOR_PERSON,
         isPartOf: { "@type": "WebSite", name: SITE_NAME, url: `${SITE_URL}/` },
         mainEntity: {
           "@type": "ItemList",
@@ -61,7 +65,7 @@ export default function BooksIndexPage() {
             name: entry.jaTitle
               ? `${entry.fullTitle} (${entry.jaTitle})`
               : entry.fullTitle,
-            url: `${SITE_URL}${chapterPath(entry.book, 1)}`,
+            url: `${SITE_URL}${bookPath(entry.book)}`,
           })),
         },
       },
@@ -134,7 +138,7 @@ export default function BooksIndexPage() {
                   >
                     <h3 className="font-en-serif text-lg leading-snug">
                       <Link
-                        href={chapterPath(book, 1)}
+                        href={bookPath(book)}
                         className="hover:text-primary hover:underline underline-offset-4"
                       >
                         {book}
@@ -171,6 +175,8 @@ export default function BooksIndexPage() {
             </div>
           </section>
         ))}
+
+        <SiteFooter className="mt-14" />
       </main>
     </>
   );

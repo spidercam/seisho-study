@@ -1,4 +1,4 @@
-import { BookOpen, Heart } from "lucide-react";
+import { BookOpen, Heart, Info } from "lucide-react";
 import Link from "next/link";
 import { type Translation, translations } from "@/lib/chapter";
 
@@ -63,6 +63,13 @@ export function ReaderFooter({
           All 66 Books
         </Link>
         <Link
+          href="/about/"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/70 px-4 py-2 font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:translate-y-px"
+        >
+          <Info aria-hidden className="size-4" />
+          About &amp; Study Guide
+        </Link>
+        <Link
           href="/support/"
           className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/70 px-4 py-2 font-medium text-primary transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:translate-y-px"
         >
@@ -70,6 +77,15 @@ export function ReaderFooter({
           Support Seisho Study
         </Link>
       </div>
+      <p className="pt-1 text-center text-xs text-muted-foreground/90">
+        Built by{" "}
+        <a
+          href="https://cammorgan.com/"
+          className="underline decoration-border underline-offset-4 transition-colors hover:text-foreground"
+        >
+          Cam Morgan
+        </a>
+      </p>
     </footer>
   );
 }

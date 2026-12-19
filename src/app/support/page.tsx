@@ -1,5 +1,6 @@
 import { ArrowLeft, Coffee, Heart } from "lucide-react";
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buildMetadata } from "@/lib/seo";
 
@@ -73,6 +74,7 @@ export default function SupportPage() {
         <p className="mt-8 border-t border-border pt-6 font-en-serif text-lg">
           Seisho Study is free for everyone to use. Thanks for your support.
         </p>
+        <SiteFooter className="mt-12" />
       </main>
     </>
   );

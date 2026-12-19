@@ -206,6 +206,10 @@ export function bookSlug(book: BookName): string {
   return book.toLowerCase().replaceAll(" ", "-");
 }
 
+export function bookPath(book: BookName): string {
+  return `/${bookSlug(book)}/`;
+}
+
 export type ChapterTarget = {
   book: BookName;
   chapter: number;

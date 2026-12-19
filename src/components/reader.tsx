@@ -765,10 +765,10 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 className="scripture-heading flex items-center gap-3 text-base tracking-[0.16em] text-primary before:h-px before:w-8 before:bg-primary/40 after:h-px after:w-8 after:bg-primary/40 sm:text-lg"
               >
                 {edition.book}
-              </span>
+              </span>{" "}
               <span className="max-w-full min-[961px]:max-w-[43cqi] font-en-serif text-3xl leading-[1.1] tracking-tight text-balance sm:text-5xl sm:leading-[1.06]">
                 {bookTitle(book)}
-              </span>
+              </span>{" "}
               <span className="sr-only">Chapter {chapterNumber}</span>
             </h1>
 
