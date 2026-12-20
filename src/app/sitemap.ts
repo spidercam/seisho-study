@@ -1,13 +1,16 @@
 import type { MetadataRoute } from "next";
 import { getVerseCounts } from "@/lib/book";
 import { bookNames, bookPath, chapterPath } from "@/lib/chapter";
+import { SITE_MODIFIED } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-static";
 
+const LAST_MODIFIED = new Date(SITE_MODIFIED);
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const verseCounts = getVerseCounts();
-  const lastModified = new Date();
+  const lastModified = LAST_MODIFIED;
   const entries: MetadataRoute.Sitemap = [
     {
       url: `${SITE_URL}/`,
