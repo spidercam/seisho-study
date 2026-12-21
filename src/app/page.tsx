@@ -73,7 +73,7 @@ export default function Home() {
       <JsonLd data={jsonLd} />
       <main className="mx-auto flex min-h-svh max-w-2xl flex-col px-5 pt-[clamp(3rem,15svh,10rem)] pb-10 sm:px-8">
         <div>
-          <h1 className="mb-8 text-center">
+          <h1 className="home-title mb-8 text-center">
             <span
               lang="ja"
               className="scripture-heading block text-sm tracking-[0.25em] text-primary"

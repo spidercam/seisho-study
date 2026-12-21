@@ -878,3 +878,28 @@ html[data-vertical="true"][data-english="false"]
     box-shadow: none !important;
   }
 }
+
+@media screen and (min-width: 32rem) {
+  .home-title {
+    position: relative;
+  }
+
+  .home-title::before,
+  .home-title::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: calc(50% - 8rem);
+    background: var(--primary);
+    mask: url("/ink.webp") center / 100% 100% no-repeat;
+    opacity: 0.22;
+    pointer-events: none;
+  }
+
+  .home-title::after {
+    left: auto;
+    right: 0;
+    transform: scaleX(-1);
+  }
+}
