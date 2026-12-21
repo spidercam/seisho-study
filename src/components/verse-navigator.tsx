@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ChevronDown } from "lucide-react";
+import { BookOpen, CaretDown } from "@phosphor-icons/react/ssr";
 import type * as React from "react";
 import { lazy, Suspense, useRef, useState, useSyncExternalStore } from "react";
 import { buttonVariants } from "@/components/ui/button";
@@ -120,11 +120,11 @@ export function VerseNavigator({
         <span className="font-serif text-sm font-medium">
           <BookLabel book={book} /> {chapterNumber}
           <span className="text-muted-foreground">:</span>
-          <span className="inline-block min-w-[2ch] text-left text-primary tabular-nums">
+          <span className="inline-block min-w-[2ch] text-left font-semibold text-foreground tabular-nums">
             {activeVerse}
           </span>
         </span>
-        <ChevronDown
+        <CaretDown
           aria-hidden
           className={cn(
             "size-3.5 text-muted-foreground transition-transform",

@@ -1,6 +1,6 @@
 "use client";
 
-import { ALargeSmall } from "lucide-react";
+import { TextAa } from "@phosphor-icons/react/ssr";
 import { lazy, Suspense, useRef, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,7 @@ export function FontSettings(props: {
           setOpen((prev) => !prev);
         }}
       >
-        <ALargeSmall aria-hidden />
+        <TextAa aria-hidden />
       </button>
       {mounted && (
         <Suspense fallback={null}>

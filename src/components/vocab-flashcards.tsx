@@ -1,6 +1,11 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, Eye, RotateCcw } from "lucide-react";
+import {
+  ArrowCounterClockwise,
+  ArrowLeft,
+  CheckCircle,
+  Eye,
+} from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SavedWord } from "@/hooks/use-study-library";
@@ -169,7 +174,7 @@ export function VocabFlashcards({
 
       {!currentWord ? (
         <div className="rounded-2xl border border-border bg-card/70 px-6 py-10 text-center">
-          <CheckCircle2
+          <CheckCircle
             aria-hidden
             className="mx-auto mb-3 size-8 text-primary"
           />
@@ -187,7 +192,7 @@ export function VocabFlashcards({
               onClick={startPracticeAll}
               className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3.5 py-2 text-xs font-medium text-primary hover:bg-primary/15"
             >
-              <RotateCcw aria-hidden className="size-3.5" />
+              <ArrowCounterClockwise aria-hidden className="size-3.5" />
               Practice all {words.length}{" "}
               {words.length === 1 ? "word" : "words"}
             </button>

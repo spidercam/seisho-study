@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { useMemo } from "react";
 import { type BookName, chapterHref } from "@/lib/chapter";

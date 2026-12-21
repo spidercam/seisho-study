@@ -77,6 +77,12 @@ export function useActiveVerse({
     const nextRow = findVerseAnchor(nextVerse);
     if (activeRowRef.current !== nextRow) {
       activeRowRef.current?.removeAttribute("data-active");
+      activeRowRef.current
+        ?.querySelector(".verse-mark")
+        ?.removeAttribute("aria-current");
+      nextRow
+        ?.querySelector(".verse-mark")
+        ?.setAttribute("aria-current", "location");
       nextRow?.setAttribute("data-active", "true");
       activeRowRef.current = nextRow;
     } else if (nextRow && nextRow.getAttribute("data-active") !== "true") {
@@ -101,11 +107,11 @@ export function useActiveVerse({
     (verseNumber: number, updateHash = false) => {
       const clamped = Math.max(1, Math.min(totalVerses, verseNumber));
       if (clamped === 1) {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: "auto" });
       } else {
         const target = findVerseAnchor(clamped);
         if (!target) return;
-        target.scrollIntoView({ block: "start", behavior: "smooth" });
+        target.scrollIntoView({ block: "start", behavior: "auto" });
       }
       setActiveVerseImperative(clamped);
       jumpLockUntil.current = performance.now() + 550;
@@ -122,14 +128,8 @@ export function useActiveVerse({
     [setActiveVerseImperative, totalVerses],
   );
 
-  // Reset activeRowRef when navigating chapters
-  useEffect(() => {
-    activeRowRef.current = null;
-  }, [book, chapterNumber]);
-
   // Keep active row highlighted when edition DOM changes or mounts
   useLayoutEffect(() => {
-    activeRowRef.current = null;
     setActiveVerseImperative(activeVerseRef.current);
   }, [book, chapterNumber, editionId, setActiveVerseImperative]);
 

@@ -1,4 +1,4 @@
-import { ArrowLeft, Coffee, Heart } from "lucide-react";
+import { ArrowLeft, Coffee, Heart } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";

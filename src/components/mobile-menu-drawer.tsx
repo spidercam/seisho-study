@@ -1,7 +1,14 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { BookMarked, BookOpen, Columns2, Moon, Sun, X } from "lucide-react";
+import {
+  BookBookmark,
+  BookOpen,
+  Columns,
+  Moon,
+  Sun,
+  X,
+} from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import type * as React from "react";
 import { SCRIPTURE_SIZES, type ScriptureFace } from "@/components/font-size";
@@ -107,7 +114,7 @@ export function MobileMenuDrawer({
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/80"
               >
                 <span className="flex items-center gap-2.5">
-                  <BookMarked
+                  <BookBookmark
                     aria-hidden
                     className="size-4 text-muted-foreground"
                   />
@@ -122,7 +129,7 @@ export function MobileMenuDrawer({
 
               <MobileSwitchRow
                 icon={
-                  <Columns2
+                  <Columns
                     aria-hidden
                     className="size-4 text-muted-foreground"
                   />

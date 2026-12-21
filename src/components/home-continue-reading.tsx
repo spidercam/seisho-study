@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen } from "lucide-react";
+import { ArrowRight, BookOpen } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import japaneseNames from "@/data/japanese-book-names.json";

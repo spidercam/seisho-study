@@ -1,7 +1,12 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowRight, RotateCw, Search, X } from "lucide-react";
+import {
+  ArrowClockwise,
+  ArrowRight,
+  MagnifyingGlass,
+  X,
+} from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
@@ -198,7 +203,7 @@ export function SearchDialog({
           <Dialog.Title className="sr-only">Search scripture</Dialog.Title>
 
           <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5 sm:px-4">
-            <Search
+            <MagnifyingGlass
               aria-hidden
               className="size-4 shrink-0 text-muted-foreground"
             />
@@ -315,7 +320,7 @@ export function SearchDialog({
                     onClick={retry}
                     className="inline-flex items-center gap-1 rounded border border-border bg-popover px-2 py-0.5 font-medium text-foreground hover:bg-muted"
                   >
-                    <RotateCw aria-hidden className="size-3" />
+                    <ArrowClockwise aria-hidden className="size-3" />
                     Retry
                   </button>
                 </>

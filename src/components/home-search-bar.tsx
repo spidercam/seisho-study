@@ -1,6 +1,11 @@
 "use client";
 
-import { ArrowRight, RotateCw, Search, X } from "lucide-react";
+import {
+  ArrowClockwise,
+  ArrowRight,
+  MagnifyingGlass,
+  X,
+} from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
@@ -189,7 +194,7 @@ export function HomeSearchBar({
             : "border-border/90 hover:border-primary/50",
         )}
       >
-        <Search
+        <MagnifyingGlass
           aria-hidden
           className="size-4.5 shrink-0 text-muted-foreground"
         />
@@ -335,7 +340,7 @@ export function HomeSearchBar({
                     onClick={retry}
                     className="inline-flex items-center gap-1 rounded border border-border bg-popover px-2 py-0.5 font-medium text-foreground hover:bg-muted"
                   >
-                    <RotateCw aria-hidden className="size-3" />
+                    <ArrowClockwise aria-hidden className="size-3" />
                     Retry
                   </button>
                 </>

@@ -1,13 +1,24 @@
 "use client";
 
-import { Bookmark, Check, Copy, StickyNote, Trash2, X } from "lucide-react";
+import { Menu } from "@base-ui/react/menu";
+import {
+  BookmarkSimple,
+  Check,
+  Copy,
+  Highlighter,
+  Note,
+  Plus,
+  Trash,
+  X,
+} from "@phosphor-icons/react/ssr";
 import {
   Fragment,
   memo,
-  type PointerEvent,
+  type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -85,6 +96,9 @@ export const VerseRow = memo(function VerseRow({
   const [copied, setCopied] = useState(false);
   const [hovered, setHovered] = useState<HoveredWord | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const noteInput = useRef<HTMLTextAreaElement>(null);
+  const [pointerMenu, setPointerMenu] = useState(false);
+  const focusNote = useRef(false);
   const [draftNote, setDraftNote] = useState(noteText ?? "");
 
   useEffect(() => {
@@ -95,6 +109,7 @@ export const VerseRow = memo(function VerseRow({
 
   const verseEnd = verse.end ?? verse.n;
   const verseLabel = verse.end ? `${verse.n}–${verse.end}` : String(verse.n);
+  const reference = `${book} ${chapterNumber}:${verseLabel}`;
   const englishNumbers = useMemo(
     () =>
       Array.from({ length: verseEnd - verse.n + 1 }, (_, idx) => verse.n + idx),
@@ -130,7 +145,7 @@ export const VerseRow = memo(function VerseRow({
   }, [alignment, hovered]);
 
   const handlePointerOver = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
+    (event: ReactPointerEvent<HTMLDivElement>) => {
       if (event.pointerType === "touch") return;
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -209,114 +224,113 @@ export const VerseRow = memo(function VerseRow({
       data-verse-anchor={verse.n}
       data-verse-end={verse.end}
       data-highlight={highlightColor}
-      className="verse-row parallel-grid group relative rounded-lg"
+      className="verse-row parallel-grid group relative rounded-md"
       onPointerOver={handlePointerOver}
       onPointerLeave={handlePointerLeave}
     >
-      {/* Active / hover vertical accent indicator */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute top-2 bottom-2 left-0 w-[2.5px] rounded-full bg-transparent transition-colors duration-200 group-hover:bg-primary/35 group-data-[active=true]:bg-primary"
-      />
-
       {/* Left column: Japanese Bungo verse */}
       <div className="ja-cell flex items-start gap-2 py-2.5 pr-2 pl-2.5 transition-[padding] duration-300 sm:gap-2.5 sm:pr-3 sm:pl-3.5 md:gap-3 md:py-3 md:pl-4">
-        <div className="ja-verse-mark flex min-w-6 shrink-0 flex-col items-end gap-1 sm:min-w-7">
+        <div className="ja-verse-mark shrink-0">
           <button
             type="button"
             onClick={() => onJumpToVerse(verse.n, true)}
             aria-label={`Verse ${verseLabel}`}
-            className="verse-mark cursor-pointer text-right text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground group-data-[active=true]:font-semibold group-data-[active=true]:text-primary"
+            className="verse-mark cursor-pointer text-center text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground group-data-[active=true]:font-semibold group-data-[active=true]:text-primary"
           >
             {verseLabel}
           </button>
-          <div className="print-hidden flex flex-col items-end gap-0.5">
-            {onToggleBookmark && (
-              <button
-                type="button"
-                onClick={() =>
-                  onToggleBookmark(
-                    verse.n,
-                    plainJapaneseText(verse.t).slice(0, 48),
-                  )
-                }
-                aria-pressed={Boolean(bookmarked)}
-                aria-label={
-                  bookmarked
-                    ? `Remove bookmark for ${book} ${chapterNumber}:${verseLabel}`
-                    : `Bookmark ${book} ${chapterNumber}:${verseLabel}`
-                }
-                title={bookmarked ? "Remove bookmark" : "Bookmark verse"}
-                className={cn(
-                  "inline-flex size-7 items-center justify-center rounded text-muted-foreground/70 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring md:size-5",
-                  bookmarked
-                    ? "text-primary opacity-100"
-                    : "opacity-0 group-hover:opacity-100 group-data-[active=true]:opacity-100 md:group-data-[active=true]:opacity-75",
-                )}
-              >
-                <Bookmark
-                  className={cn(
-                    "size-3.5 md:size-3",
-                    bookmarked && "fill-current",
-                  )}
-                  aria-hidden
-                />
-              </button>
-            )}
-            {(onSaveNote || onSetHighlight) && (
-              <button
-                type="button"
-                onClick={() => setEditorOpen((prev) => !prev)}
-                aria-expanded={editorOpen}
-                aria-label={
-                  noteText || highlightColor
-                    ? `Edit note or highlight for ${book} ${chapterNumber}:${verseLabel}`
-                    : `Add note or highlight for ${book} ${chapterNumber}:${verseLabel}`
-                }
-                title={
-                  noteText || highlightColor
-                    ? "Edit note & highlight"
-                    : "Add note or highlight"
-                }
-                className={cn(
-                  "inline-flex size-7 items-center justify-center rounded text-muted-foreground/70 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring md:size-5",
-                  noteText || highlightColor || editorOpen
-                    ? "text-primary opacity-100"
-                    : "opacity-0 group-hover:opacity-100 group-data-[active=true]:opacity-100 md:group-data-[active=true]:opacity-75",
-                )}
-              >
-                <StickyNote
-                  className={cn(
-                    "size-3.5 md:size-3",
-                    (noteText || highlightColor) && "fill-current/20",
-                  )}
-                  aria-hidden
-                />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleCopy}
-              aria-label={
-                copied
-                  ? `Copied ${book} ${chapterNumber}:${verseLabel}`
-                  : `Copy ${book} ${chapterNumber}:${verseLabel}`
-              }
-              title={copied ? "Copied" : "Copy verse and link"}
-              className={cn(
-                "inline-flex size-7 items-center justify-center rounded text-muted-foreground/70 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring md:size-5",
-                copied
-                  ? "text-primary opacity-100"
-                  : "opacity-0 group-hover:opacity-100 group-data-[active=true]:opacity-100 md:group-data-[active=true]:opacity-75",
-              )}
+          <Menu.Root
+            modal={false}
+            onOpenChange={(open, { event }) => {
+              if (open)
+                setPointerMenu(
+                  (event instanceof MouseEvent && event.detail > 0) ||
+                    (event instanceof PointerEvent && !!event.pointerType),
+                );
+            }}
+          >
+            <Menu.Trigger
+              data-marked={bookmarked || copied || undefined}
+              aria-label={`Verse actions for ${reference}${bookmarked ? ", bookmarked" : ""}`}
+              className="verse-menu-trigger print-hidden inline-flex size-8 items-center justify-center rounded-md text-muted-foreground ring-1 ring-inset ring-transparent transition-[background-color,color,box-shadow,opacity,transform] duration-150 ease-out hover:bg-primary/12 hover:text-primary hover:ring-primary/25 data-popup-open:bg-primary/16 data-popup-open:text-primary data-popup-open:ring-primary/35"
             >
               {copied ? (
-                <Check className="size-3.5 md:size-3" aria-hidden />
+                <Check aria-hidden className="size-4 text-primary" />
+              ) : bookmarked ? (
+                <BookmarkSimple
+                  aria-hidden
+                  weight="fill"
+                  className="size-4 text-primary"
+                />
               ) : (
-                <Copy className="size-3.5 md:size-3" aria-hidden />
+                <Plus aria-hidden className="size-4" />
               )}
-            </button>
-          </div>
+            </Menu.Trigger>
+            <span className="sr-only" role="status">
+              {copied ? `Copied ${reference}` : ""}
+            </span>
+            <Menu.Portal>
+              <Menu.Positioner
+                side="bottom"
+                align="start"
+                sideOffset={4}
+                collisionPadding={8}
+                className="z-50"
+              >
+                <Menu.Popup
+                  data-pointer={pointerMenu || undefined}
+                  aria-label={`Verse actions for ${reference}`}
+                  finalFocus={() => {
+                    if (!focusNote.current) return true;
+                    focusNote.current = false;
+                    return noteInput.current ?? true;
+                  }}
+                  className="verse-menu max-h-[var(--available-height)] w-56 max-w-[var(--available-width)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none"
+                >
+                  <div
+                    aria-hidden
+                    className="px-3 py-1.5 text-xs font-medium text-muted-foreground tabular-nums"
+                  >
+                    {reference}
+                  </div>
+                  {onToggleBookmark && (
+                    <Menu.Item
+                      onClick={() =>
+                        onToggleBookmark(
+                          verse.n,
+                          plainJapaneseText(verse.t).slice(0, 48),
+                        )
+                      }
+                    >
+                      <BookmarkSimple
+                        weight={bookmarked ? "fill" : "regular"}
+                        className={cn("size-4", bookmarked && "text-primary")}
+                        aria-hidden
+                      />
+                      {bookmarked ? "Remove bookmark" : "Bookmark"}
+                    </Menu.Item>
+                  )}
+                  {(onSaveNote || onSetHighlight) && (
+                    <Menu.Item
+                      onClick={() => {
+                        focusNote.current = true;
+                        setEditorOpen(true);
+                      }}
+                    >
+                      <Highlighter className="size-4" aria-hidden />
+                      {editorOpen || noteText || highlightColor
+                        ? "Edit note or highlight"
+                        : "Add note or highlight"}
+                    </Menu.Item>
+                  )}
+                  <Menu.Item onClick={handleCopy}>
+                    <Copy className="size-4" aria-hidden />
+                    Copy verse and link
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
         </div>
         <p lang="ja" className="scripture min-w-0 flex-1">
           {verse.t.map((token, tokenIndex) => (
@@ -340,9 +354,9 @@ export const VerseRow = memo(function VerseRow({
         inert={!showEnglish}
       >
         <div className="english-cell-clip">
-          <div className="english-cell-inner pb-3 pr-2 pl-9 sm:pr-3 sm:pl-11 md:py-3 md:pr-4 md:pl-7">
-            <div className="en-verse-offset border-l-2 border-border/65 pl-3.5 md:border-l-0 md:pl-0">
-              <p className="scripture-en text-foreground/88">
+          <div className="english-cell-inner pb-3 pr-2 pl-[3.125rem] sm:pr-3 sm:pl-[3.375rem] md:py-3 md:pr-4 md:pl-7">
+            <div className="en-verse-offset">
+              <p className="scripture-en">
                 {englishNumbers.map((num, idx) => (
                   <span key={num}>
                     {idx > 0 ? " " : null}
@@ -352,8 +366,8 @@ export const VerseRow = memo(function VerseRow({
                       onClick={() => onJumpToVerse(num, true)}
                       aria-label={`${translation} verse ${num}`}
                       className={cn(
-                        "verse-mark mr-1.5 cursor-pointer align-super text-[0.68em] font-medium text-muted-foreground transition-colors hover:text-foreground group-data-[active=true]:font-semibold group-data-[active=true]:text-primary",
-                        idx === 0 && "hidden md:inline",
+                        "verse-mark mr-1 cursor-pointer align-baseline text-[0.75em] font-medium text-muted-foreground transition-colors hover:text-foreground group-data-[active=true]:font-semibold group-data-[active=true]:text-primary",
+                        idx === 0 && "hidden md:inline-block",
                       )}
                     >
                       {num}
@@ -399,10 +413,7 @@ export const VerseRow = memo(function VerseRow({
             onClick={() => setEditorOpen(true)}
             className="flex w-full items-start gap-2 rounded-lg border border-border/70 bg-note-surface/60 px-3 py-2 text-left text-xs leading-relaxed text-foreground/90 transition-colors hover:border-primary/40"
           >
-            <StickyNote
-              aria-hidden
-              className="mt-0.5 size-3.5 shrink-0 text-note"
-            />
+            <Note aria-hidden className="mt-0.5 size-3.5 shrink-0 text-note" />
             <span className="min-w-0 flex-1 whitespace-pre-wrap">
               {noteText}
             </span>
@@ -481,6 +492,7 @@ export const VerseRow = memo(function VerseRow({
             {onSaveNote && (
               <div className="space-y-2">
                 <textarea
+                  ref={noteInput}
                   value={draftNote}
                   onChange={(e) => setDraftNote(e.target.value)}
                   rows={2}
@@ -504,7 +516,7 @@ export const VerseRow = memo(function VerseRow({
                         }}
                         className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10"
                       >
-                        <Trash2 aria-hidden className="size-3" />
+                        <Trash aria-hidden className="size-3" />
                         Delete note
                       </button>
                     )}

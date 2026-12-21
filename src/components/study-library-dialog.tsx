@@ -2,18 +2,18 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  BookMarked,
-  Bookmark,
+  BookBookmark,
+  BookmarkSimple,
   Check,
-  Download,
-  HardDriveDownload,
-  Layers,
-  Search,
-  StickyNote,
-  Trash2,
-  Upload,
+  CloudArrowDown,
+  DownloadSimple,
+  MagnifyingGlass,
+  Note,
+  Stack,
+  Trash,
+  UploadSimple,
   X,
-} from "lucide-react";
+} from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -113,7 +113,10 @@ function LibraryFilter({
 }) {
   return (
     <label className="flex h-9 min-w-44 flex-1 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 focus-within:ring-2 focus-within:ring-ring">
-      <Search aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <MagnifyingGlass
+        aria-hidden
+        className="size-3.5 shrink-0 text-muted-foreground"
+      />
       <input
         type="search"
         value={value}
@@ -341,7 +344,7 @@ export function StudyLibraryDialog({
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
-              <BookMarked aria-hidden className="size-4 text-primary" />
+              <BookBookmark aria-hidden className="size-4 text-primary" />
               <Dialog.Title className="font-en-serif text-base font-semibold">
                 Study Library
               </Dialog.Title>
@@ -393,7 +396,7 @@ export function StudyLibraryDialog({
             {tab === "bookmarks" &&
               (bookmarks.length === 0 ? (
                 <div className="py-10 text-center text-sm text-muted-foreground">
-                  <Bookmark
+                  <BookmarkSimple
                     aria-hidden
                     className="mx-auto mb-2.5 size-6 opacity-40"
                   />
@@ -479,7 +482,7 @@ export function StudyLibraryDialog({
                               aria-label={`Remove bookmark ${item.book} ${item.chapter}:${item.verse}`}
                               className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
                             >
-                              <Trash2 aria-hidden className="size-3.5" />
+                              <Trash aria-hidden className="size-3.5" />
                             </button>
                           </li>
                         );
@@ -492,7 +495,7 @@ export function StudyLibraryDialog({
             {tab === "notes" &&
               (notesAndHighlightsCount === 0 ? (
                 <div className="py-10 text-center text-sm text-muted-foreground">
-                  <StickyNote
+                  <Note
                     aria-hidden
                     className="mx-auto mb-2.5 size-6 opacity-40"
                   />
@@ -589,7 +592,7 @@ export function StudyLibraryDialog({
                                     aria-label={`Delete note for ${item.book} ${item.chapter}:${item.verse}`}
                                     className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
                                   >
-                                    <Trash2 aria-hidden className="size-3.5" />
+                                    <Trash aria-hidden className="size-3.5" />
                                   </button>
                                 </li>
                               );
@@ -670,7 +673,7 @@ export function StudyLibraryDialog({
                                     aria-label={`Remove highlight for ${item.book} ${item.chapter}:${item.verse}`}
                                     className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
                                   >
-                                    <Trash2 aria-hidden className="size-3.5" />
+                                    <Trash aria-hidden className="size-3.5" />
                                   </button>
                                 </li>
                               );
@@ -711,7 +714,7 @@ export function StudyLibraryDialog({
                           onClick={() => setFlashcardsMode(true)}
                           className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                         >
-                          <Layers aria-hidden className="size-3.5" />
+                          <Stack aria-hidden className="size-3.5" />
                           <span>
                             Flashcards{dueCount > 0 ? ` (${dueCount} due)` : ""}
                           </span>
@@ -727,7 +730,7 @@ export function StudyLibraryDialog({
                           }
                           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:border-primary/50 hover:bg-muted"
                         >
-                          <Download aria-hidden className="size-3.5" />
+                          <DownloadSimple aria-hidden className="size-3.5" />
                           CSV
                         </button>
                         <button
@@ -741,7 +744,7 @@ export function StudyLibraryDialog({
                           }
                           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-xs font-medium text-primary hover:bg-primary/15"
                         >
-                          <Download aria-hidden className="size-3.5" />
+                          <DownloadSimple aria-hidden className="size-3.5" />
                           Anki TSV
                         </button>
                       </div>
@@ -750,7 +753,7 @@ export function StudyLibraryDialog({
 
                   {savedWords.length === 0 ? (
                     <div className="py-10 text-center text-sm text-muted-foreground">
-                      <BookMarked
+                      <BookBookmark
                         aria-hidden
                         className="mx-auto mb-2.5 size-6 opacity-40"
                       />
@@ -831,7 +834,7 @@ export function StudyLibraryDialog({
                                 aria-label={`Remove ${word.lemma} from vocabulary`}
                                 className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
                               >
-                                <Trash2 aria-hidden className="size-3.5" />
+                                <Trash aria-hidden className="size-3.5" />
                               </button>
                             </div>
                           </li>
@@ -881,7 +884,7 @@ export function StudyLibraryDialog({
                       onClick={handleExportBackup}
                       className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/15"
                     >
-                      <Download aria-hidden className="size-3.5" />
+                      <DownloadSimple aria-hidden className="size-3.5" />
                       Export Backup JSON
                     </button>
 
@@ -921,7 +924,7 @@ export function StudyLibraryDialog({
                       onClick={() => fileInputRef.current?.click()}
                       className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:border-primary/50 hover:bg-muted"
                     >
-                      <Upload aria-hidden className="size-3.5" />
+                      <UploadSimple aria-hidden className="size-3.5" />
                       Restore JSON
                     </button>
                   </div>
@@ -987,7 +990,7 @@ export function StudyLibraryDialog({
                                 className="size-3.5 text-primary"
                               />
                             ) : (
-                              <HardDriveDownload
+                              <CloudArrowDown
                                 aria-hidden
                                 className="size-3.5 text-primary"
                               />
@@ -1020,7 +1023,7 @@ export function StudyLibraryDialog({
                                 className="size-3.5 text-primary"
                               />
                             ) : (
-                              <HardDriveDownload
+                              <CloudArrowDown
                                 aria-hidden
                                 className="size-3.5 text-primary"
                               />
@@ -1056,7 +1059,7 @@ export function StudyLibraryDialog({
                                 className="size-3.5 text-primary"
                               />
                             ) : (
-                              <HardDriveDownload
+                              <CloudArrowDown
                                 aria-hidden
                                 className="size-3.5 text-primary"
                               />

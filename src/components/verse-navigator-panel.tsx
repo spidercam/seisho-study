@@ -1,13 +1,13 @@
 "use client";
 
 import {
-  Bookmark,
-  ChevronLeft,
-  ChevronRight,
+  BookmarkSimple,
+  CaretLeft,
+  CaretRight,
   Clock,
-  LocateFixed,
-  Search,
-} from "lucide-react";
+  Crosshair,
+  MagnifyingGlass,
+} from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import type * as React from "react";
 import {
@@ -229,7 +229,7 @@ export function VerseNavigatorPanel({
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2 sm:px-4">
           <label className="flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-lg border bg-popover px-2 focus-within:ring-2 focus-within:ring-ring">
-            <Search
+            <MagnifyingGlass
               aria-hidden
               className="size-3.5 shrink-0 text-muted-foreground"
             />
@@ -259,7 +259,7 @@ export function VerseNavigatorPanel({
               aria-label={`Show verses for current passage, ${japanese ? japaneseNames[book] : book} ${chapterNumber}:${activeVerse ?? 1}`}
               onClick={() => showPassage(book, chapterNumber)}
             >
-              <LocateFixed aria-hidden className="size-4 shrink-0" />
+              <Crosshair aria-hidden className="size-4 shrink-0" />
               <span>
                 {bookLabel(book)} {chapterNumber}:{activeVerse ?? 1}
               </span>
@@ -269,7 +269,7 @@ export function VerseNavigatorPanel({
 
         {bookmarks.length > 0 && !filter && (
           <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border/60 bg-primary/5 px-3 py-1.5 text-xs sm:px-4">
-            <Bookmark
+            <BookmarkSimple
               aria-hidden
               className="size-3 shrink-0 fill-primary text-primary"
             />
@@ -426,7 +426,7 @@ export function VerseNavigatorPanel({
                     </span>
                   )}
                   {!filter && hasCurrent && name === book && (
-                    <Bookmark
+                    <BookmarkSimple
                       aria-label="Current book"
                       className="size-3.5 shrink-0 fill-primary text-primary"
                     />
@@ -467,7 +467,7 @@ export function VerseNavigatorPanel({
                       showPassage(selectedBook, null, selectedChapter)
                     }
                   >
-                    <ChevronLeft aria-hidden className="size-4" />
+                    <CaretLeft aria-hidden className="size-4" />
                     <span>
                       {bookLabel(selectedBook)} {selectedChapter}
                     </span>
@@ -491,7 +491,7 @@ export function VerseNavigatorPanel({
                     <span>
                       Read<span className="hidden sm:inline"> chapter</span>
                     </span>{" "}
-                    <ChevronRight aria-hidden className="size-3.5" />
+                    <CaretRight aria-hidden className="size-3.5" />
                   </Link>
                 </div>
                 {selectedBookCounts ? (

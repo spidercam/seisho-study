@@ -1,4 +1,9 @@
-import { ArrowLeft, ArrowRight, BookOpen, ChevronRight } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CaretRight,
+} from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
@@ -167,14 +172,14 @@ export function renderBook(book: BookName) {
           <Link href="/" className="transition-colors hover:text-foreground">
             Home
           </Link>
-          <ChevronRight aria-hidden className="size-3.5 opacity-60" />
+          <CaretRight aria-hidden className="size-3.5 opacity-60" />
           <Link
             href="/books/"
             className="transition-colors hover:text-foreground"
           >
             Books
           </Link>
-          <ChevronRight aria-hidden className="size-3.5 opacity-60" />
+          <CaretRight aria-hidden className="size-3.5 opacity-60" />
           <span aria-current="page" className="text-foreground">
             {book}
           </span>

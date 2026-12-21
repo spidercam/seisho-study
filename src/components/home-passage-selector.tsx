@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ChevronDown } from "lucide-react";
+import { BookOpen, CaretDown } from "@phosphor-icons/react/ssr";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { BookName } from "@/lib/chapter";
 import { cn } from "@/lib/utils";
@@ -65,7 +65,7 @@ export function HomePassageSelector({
       >
         <BookOpen aria-hidden className="size-4 text-primary/80" />
         <span>Select by book, chapter, or verse</span>
-        <ChevronDown
+        <CaretDown
           aria-hidden
           className={cn("size-3.5 transition-transform", open && "rotate-180")}
         />

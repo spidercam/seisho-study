@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Keyboard, X } from "lucide-react";
+import { Keyboard, X } from "@phosphor-icons/react/ssr";
 import type * as React from "react";
 
 type ShortcutItem = {

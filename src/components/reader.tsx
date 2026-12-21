@@ -1,16 +1,16 @@
 "use client";
 
 import {
-  BookMarked,
+  ArrowClockwise,
+  BookBookmark,
+  CaretDown,
+  CaretLeft,
+  CaretRight,
   Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Columns2,
-  Menu,
-  RotateCw,
-  Search,
-} from "lucide-react";
+  Columns,
+  List,
+  MagnifyingGlass,
+} from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -32,6 +32,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { BookLabel, VerseNavigator } from "@/components/verse-navigator";
 import { VerseRow } from "@/components/verse-row";
 import {
+  findVerseAnchor,
   nearestVerse,
   restoreVerseInstant,
   useActiveVerse,
@@ -566,9 +567,14 @@ export function Reader({ data }: { data: ChapterPageData }) {
   }, [copyToast]);
 
   // Keyboard shortcuts for verse-by-verse and chapter-by-chapter reading
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing) return;
+      if (
+        event.isComposing ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="menu"]:not([data-ending-style])'))
+      )
+        return;
 
       // Cmd/Ctrl+K opens full-text search from anywhere
       if (
@@ -614,7 +620,12 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 Math.min(verseRanges.length - 1, currentIndex + delta),
               );
         const targetRange = verseRanges[targetIndex];
-        if (targetRange) jumpToVerse(targetRange.start);
+        if (targetRange) {
+          jumpToVerse(targetRange.start);
+          findVerseAnchor(targetRange.start)
+            ?.querySelector<HTMLButtonElement>(".ja-verse-mark .verse-mark")
+            ?.focus({ preventScroll: true });
+        }
       } else if (event.key === "[" && previous) {
         event.preventDefault();
         router.push(chapterHref(previous.book, previous.chapter, preferMeiji));
@@ -735,7 +746,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 setSearchOpen(true);
               }}
             >
-              <Search aria-hidden className="size-4 sm:size-3.5" />
+              <MagnifyingGlass aria-hidden className="size-4 sm:size-3.5" />
             </Button>
 
             <div className="hidden items-center gap-2 sm:flex">
@@ -752,7 +763,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                   setLibraryOpen(true);
                 }}
               >
-                <BookMarked aria-hidden className="size-3.5" />
+                <BookBookmark aria-hidden className="size-3.5" />
                 {studyCount > 0 && (
                   <span
                     aria-hidden
@@ -772,7 +783,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 className="parallel-toggle h-8.5 gap-1.5 px-2.5 text-xs font-medium"
                 onClick={toggleEnglish}
               >
-                <Columns2 aria-hidden className="size-3.5" />
+                <Columns aria-hidden className="size-3.5" />
                 <span>Parallel</span>
               </Button>
 
@@ -809,7 +820,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 setMobileMenuOpen(true);
               }}
             >
-              <Menu aria-hidden className="size-4.5" />
+              <List aria-hidden className="size-4.5" />
               {studyCount > 0 && (
                 <span
                   aria-hidden
@@ -834,7 +845,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
         <main
           id="scripture-content"
           data-animate={animationsReady ? "true" : "false"}
-          className="reader-main mx-auto px-3 pt-5 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-10 sm:pb-24"
+          className="reader-main mx-auto px-3 pt-5 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-24"
         >
           <section className="text-center">
             <p className="mb-2 text-xs font-medium tracking-widest text-muted-foreground uppercase sm:mb-3">
@@ -843,11 +854,11 @@ export function Reader({ data }: { data: ChapterPageData }) {
             <h1 className="flex flex-col items-center gap-2 sm:gap-3">
               <span
                 lang="ja"
-                className="scripture-heading flex items-center gap-3 text-base tracking-[0.16em] text-primary before:h-px before:w-8 before:bg-primary/40 after:h-px after:w-8 after:bg-primary/40 sm:text-lg"
+                className="scripture-heading flex items-center gap-3 text-base tracking-[0.1em] text-muted-foreground sm:text-lg"
               >
                 {edition.book}
               </span>{" "}
-              <span className="max-w-full min-[961px]:max-w-[43cqi] font-en-serif text-3xl leading-[1.1] tracking-tight text-balance sm:text-5xl sm:leading-[1.06]">
+              <span className="max-w-full min-[961px]:max-w-[43cqi] font-en-serif text-2xl leading-[1.1] tracking-tight text-balance sm:text-4xl sm:leading-[1.06]">
                 {bookTitle(book)}
               </span>{" "}
               <span className="sr-only">Chapter {chapterNumber}</span>
@@ -855,7 +866,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
 
             <nav
               aria-label="Choose a chapter"
-              className="print-hidden mt-5 flex items-center justify-center gap-2 sm:mt-6 sm:gap-3"
+              className="print-hidden mt-3 flex items-center justify-center gap-2 sm:mt-4 sm:gap-3"
             >
               <ChapterArrow
                 direction="previous"
@@ -875,13 +886,13 @@ export function Reader({ data }: { data: ChapterPageData }) {
               />
             </nav>
             {hasStudyAids && (
-              <p className="print-hidden mt-5 text-xs leading-relaxed text-balance text-muted-foreground">
+              <p className="print-hidden mt-3 text-xs leading-relaxed text-balance text-muted-foreground">
                 Tap a kanji for its English gloss
               </p>
             )}
           </section>
 
-          <div className="mt-8">
+          <div className="mt-4">
             <div className="reader-controls-bar flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div className="flex flex-wrap items-center gap-3 md:pl-9">
                 {hasEditions ? (
@@ -917,7 +928,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                     onClick={ensureMeiji}
                     className="inline-flex items-center gap-1 text-xs font-medium text-destructive hover:underline"
                   >
-                    <RotateCw aria-hidden className="size-3" />
+                    <ArrowClockwise aria-hidden className="size-3" />
                     Meiji failed to load — Retry
                   </button>
                 ) : (
@@ -958,7 +969,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                       onClick={ensureBsb}
                       className="inline-flex items-center gap-1 text-xs font-medium text-destructive hover:underline"
                     >
-                      <RotateCw aria-hidden className="size-3" />
+                      <ArrowClockwise aria-hidden className="size-3" />
                       BSB unavailable (showing KJV) — Retry
                     </button>
                   ) : (
@@ -989,9 +1000,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
               {edition.paragraphs.map((paragraph, paragraphIndex) => (
                 <section
                   key={`${edition.id}-p-${paragraphIndex}`}
-                  className={cn(
-                    paragraphIndex > 0 && "mt-6 border-t border-border/45 pt-5",
-                  )}
+                  className={cn(paragraphIndex > 0 && "mt-3 sm:mt-4")}
                 >
                   <div className="space-y-1">
                     {paragraph.map((verse) => (
@@ -1038,7 +1047,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                   "h-11 gap-1 px-2 sm:gap-2 sm:px-4",
                 )}
               >
-                <ChevronLeft
+                <CaretLeft
                   aria-hidden
                   className="size-4 text-muted-foreground"
                 />
@@ -1091,7 +1100,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                     <BookLabel book={next.book} /> {next.chapter}
                   </span>
                 </span>
-                <ChevronRight
+                <CaretRight
                   aria-hidden
                   className="size-4 text-muted-foreground"
                 />
@@ -1290,7 +1299,7 @@ function ChapterPicker({
           Chapter {chapter}{" "}
           <span className="font-normal text-muted-foreground">of {count}</span>
         </span>
-        <ChevronDown
+        <CaretDown
           aria-hidden
           className={cn(
             "size-4 text-primary transition-transform",
@@ -1324,7 +1333,7 @@ function ChapterArrow({
   target?: ChapterTarget;
   preferMeiji: boolean;
 }) {
-  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
+  const Icon = direction === "previous" ? CaretLeft : CaretRight;
   const label = target
     ? `${direction === "previous" ? "Previous" : "Next"} chapter (${target.book} ${target.chapter})`
     : `No ${direction} chapter`;

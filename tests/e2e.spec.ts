@@ -208,17 +208,20 @@ test.describe("Seisho Study reader E2E", () => {
     await page.goto("/1/");
 
     // Bookmark verse 1
-    const bookmarkBtn = page.getByRole("button", {
-      name: "Bookmark John 1:1",
-      exact: true,
+    const actions = page.getByRole("button", {
+      name: /^Verse actions for John 1:1(,|$)/,
     });
-    await bookmarkBtn.click();
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Bookmark" }).click();
+    await expect(actions).toHaveAccessibleName(
+      "Verse actions for John 1:1, bookmarked",
+    );
+    await actions.press("Enter");
     await expect(
-      page.getByRole("button", {
-        name: "Remove bookmark for John 1:1",
-        exact: true,
-      }),
+      page.getByRole("menuitem", { name: "Remove bookmark" }),
     ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(actions).toBeFocused();
 
     // Open keyboard shortcuts dialog with '?'
     await page.keyboard.press("?");
@@ -340,8 +343,13 @@ test("filters bookmarks by reference, Japanese title, and excerpt", async ({
   await page.goto("/1/");
   for (const verse of [1, 10]) {
     await page
-      .getByRole("button", { name: `Bookmark John 1:${verse}`, exact: true })
+      .getByRole("button", {
+        name: `Verse actions for John 1:${verse}`,
+        exact: true,
+      })
       .click();
+    await page.getByRole("menuitem", { name: "Bookmark" }).click();
+    await expect(page.getByRole("menu")).toBeHidden();
   }
   await page.keyboard.press("v");
   const library = page.getByRole("dialog", { name: "Study library" });
@@ -385,8 +393,11 @@ test("supports personal verse notes, highlights, and library Notes tab", async (
 }) => {
   await page.goto("/1/");
   await page
-    .getByRole("button", {
-      name: "Add note or highlight for John 1:1",
+    .getByRole("button", { name: "Verse actions for John 1:1", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", {
+      name: "Add note or highlight",
       exact: true,
     })
     .click();
@@ -508,4 +519,46 @@ test("tracks chapter completion in reading plans and restores backup JSON", asyn
   await expect(library).toContainText("Restored (merge):");
   await library.getByRole("tab", { name: /Bookmarks \(1\)/ }).click();
   await expect(library).toContainText("Psalms 23:1");
+});
+
+test("verse shortcuts move focus and the current verse together", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/john/1/");
+  const current = page.locator('.verse-mark[aria-current="location"]');
+  await expect(current).toHaveText("1");
+  for (const [key, verse] of [
+    ["j", "2"],
+    ["k", "1"],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(current).toHaveText(verse);
+    await expect(current).toBeFocused();
+    await expect(current).toBeInViewport();
+  }
+});
+
+test("verse menu copies the chosen passage on a narrow screen", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto("/1/");
+  const trigger = page.getByRole("button", {
+    name: "Verse actions for John 1:2",
+    exact: true,
+  });
+  await trigger.click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("j");
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Copy verse and link" }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#v2 [role=status]")).toHaveText("Copied John 1:2");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^John 1:2\n[\s\S]+#v2$/,
+  );
 });

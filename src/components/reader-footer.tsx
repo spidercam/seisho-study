@@ -1,4 +1,4 @@
-import { BookOpen, Heart, Info } from "lucide-react";
+import { BookOpen, Heart, Info } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { type Translation, translations } from "@/lib/chapter";
 
@@ -10,7 +10,7 @@ export function ReaderFooter({
   translation: Translation;
 }) {
   return (
-    <footer className="mt-14 space-y-3 border-t border-border/70 pt-6 text-xs leading-relaxed text-muted-foreground sm:text-[0.8125rem]">
+    <footer className="mt-14 space-y-3 [&>p]:max-w-[72ch] border-t border-border/70 pt-6 text-xs leading-relaxed text-muted-foreground sm:text-[0.8125rem]">
       <p>
         {hasEditions ? (
           <>

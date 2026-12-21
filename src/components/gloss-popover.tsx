@@ -1,6 +1,11 @@
 "use client";
 
-import { Bookmark, ExternalLink, RotateCw, Search } from "lucide-react";
+import {
+  ArrowClockwise,
+  ArrowSquareOut,
+  BookmarkSimple,
+  MagnifyingGlass,
+} from "@phosphor-icons/react/ssr";
 import { useEffect, useRef } from "react";
 import type { ScriptureFace } from "@/components/font-size";
 import {
@@ -114,7 +119,7 @@ export function GlossPopover({
               onClick={onRetry}
               className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
             >
-              <RotateCw className="size-3" aria-hidden />
+              <ArrowClockwise className="size-3" aria-hidden />
               Retry
             </button>
           </div>
@@ -183,9 +188,10 @@ function GlossCard({
                   : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <Bookmark
+              <BookmarkSimple
                 aria-hidden
-                className={cn("size-3", isSaved && "fill-current")}
+                weight={isSaved ? "fill" : "regular"}
+                className="size-3"
               />
               {isSaved ? "Saved" : "Save"}
             </button>
@@ -245,7 +251,7 @@ function GlossCard({
             aria-label={`Find all occurrences of ${gloss.lemma}`}
             className="inline-flex items-center gap-1.5 rounded-md border border-primary/35 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <Search className="size-3" aria-hidden />
+            <MagnifyingGlass className="size-3" aria-hidden />
             <span>Concordance</span>
           </button>
         )}
@@ -256,7 +262,7 @@ function GlossCard({
           rel="noreferrer"
         >
           <span>Open &ldquo;{gloss.jisho}&rdquo; on Jisho</span>
-          <ExternalLink className="size-3" aria-hidden />
+          <ArrowSquareOut className="size-3" aria-hidden />
         </a>
       </div>
     </>
