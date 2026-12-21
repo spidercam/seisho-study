@@ -16,11 +16,13 @@ import {
 import {
   type BookName,
   bookNames,
+  cacheChapterText,
   findMatchingJaVerse,
   normalizeForHighlight,
   normalizeJapaneseSearch,
   type ParsedReference,
   parseVerseReference,
+  type SearchJaVerse,
   splitSearchTerms,
   type Translation,
 } from "@/lib/chapter";
@@ -44,6 +46,14 @@ const ALL_BUCKETS: SearchBucketKey[] = ["nt", "ot1", "ot2", "ot3", "ot4"];
 const NT_BUCKETS: SearchBucketKey[] = ["nt"];
 const OT_BUCKETS: SearchBucketKey[] = ["ot1", "ot2", "ot3", "ot4"];
 export const RESULTS_PAGE_SIZE = 60;
+
+const surfaceTexts = cacheChapterText<SearchJaVerse>(([, text]) =>
+  normalizeForHighlight(text),
+);
+const readingTexts = cacheChapterText<SearchJaVerse>(([, text]) =>
+  normalizeJapaneseSearch(text),
+);
+const englishTexts = cacheChapterText<string>((text) => text.toLowerCase());
 
 export function hasJapanese(text: string): boolean {
   return /[\u3040-\u30ff\u3400-\u9fff\uF900-\uFAFF]/.test(text);
@@ -303,29 +313,22 @@ export function useScriptureSearch({
           const readingVerses = readingChapters?.[chIdx];
 
           if (isJaQuery) {
+            const surfaces = surfaceTexts(jaVerses);
+            const readings = readingVerses && readingTexts(readingVerses);
             for (let vPos = 0; vPos < jaVerses.length; vPos++) {
               const [verseNum, jaText, endVerse] = jaVerses[vPos];
-              const normalizedSurface = normalizeForHighlight(jaText);
+              const normalizedSurface = surfaces[vPos];
               const surfaceHit = jaNeedles.every((needle) =>
                 normalizedSurface.includes(needle),
               );
-              let readingTextMatch: string | undefined;
-
-              if (!surfaceHit && kanaNeedles.length > 0 && readingVerses) {
-                const readingEntry = readingVerses[vPos];
-                if (readingEntry) {
-                  const normalizedReading = normalizeJapaneseSearch(
-                    readingEntry[1],
-                  );
-                  if (
-                    kanaNeedles.every((needle) =>
-                      normalizedReading.includes(needle),
-                    )
-                  ) {
-                    readingTextMatch = readingEntry[1];
-                  }
-                }
-              }
+              const reading = readings?.[vPos];
+              const readingTextMatch =
+                !surfaceHit &&
+                reading !== undefined &&
+                kanaNeedles.length > 0 &&
+                kanaNeedles.every((needle) => reading.includes(needle))
+                  ? readingVerses?.[vPos]?.[1]
+                  : undefined;
 
               if (surfaceHit || readingTextMatch) {
                 total++;
@@ -350,10 +353,11 @@ export function useScriptureSearch({
               }
             }
           } else {
+            const lowercase = englishTexts(enTexts);
             for (let vIdx = 0; vIdx < enTexts.length; vIdx++) {
               const enText = enTexts[vIdx];
               if (!enText) continue;
-              const lower = enText.toLowerCase();
+              const lower = lowercase[vIdx];
               if (enNeedles.every((needle) => lower.includes(needle))) {
                 total++;
                 bookCounts.set(book, (bookCounts.get(book) ?? 0) + 1);

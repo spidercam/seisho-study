@@ -329,6 +329,20 @@ export function normalizeForHighlight(text: string): string {
     );
 }
 
+// Search assets are immutable. Cache each chapter on first use, keeping
+// separate caches for surface text, readings and English translations.
+export function cacheChapterText<T>(normalize: (verse: T) => string) {
+  const cache = new WeakMap<readonly T[], readonly string[]>();
+  return (verses: readonly T[]) => {
+    let texts = cache.get(verses);
+    if (!texts) {
+      texts = verses.map(normalize);
+      cache.set(verses, texts);
+    }
+    return texts;
+  };
+}
+
 export function splitSearchTerms(query: string): string[] {
   return query
     .trim()

@@ -18,6 +18,7 @@ import {
   bookNames,
   bookSlug,
   bookTitle,
+  cacheChapterText,
   chapterHref,
   chapterPath,
   expandGloss,
@@ -262,6 +263,22 @@ describe("chapter helpers", () => {
         ],
       },
     );
+  });
+
+  it("reuses normalized chapters without mixing editions or reading rules", () => {
+    const surfaces = cacheChapterText(([, text]) =>
+      normalizeForHighlight(text),
+    );
+    const readings = cacheChapterText(([, text]) =>
+      normalizeJapaneseSearch(text),
+    );
+    const chapter = [[1, "ヨ ハネ", 2]];
+    const first = surfaces(chapter);
+    assert.deepEqual(first, ["よ はね"]);
+    assert.equal(surfaces(chapter), first);
+    assert.deepEqual(readings(chapter), ["よはね"]);
+    assert.deepEqual(surfaces([[1, "ヨハネ傳"]]), ["よはね傳"]);
+    assert.equal(chapter[0][1], "ヨ ハネ");
   });
 
   it("normalizes Japanese katakana/hiragana and provides Meiji NT book titles", () => {
