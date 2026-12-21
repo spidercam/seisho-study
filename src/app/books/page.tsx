@@ -127,14 +127,14 @@ export default function BooksIndexPage() {
             >
               {testament.name}
             </h2>
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-5 columns-1 gap-5 sm:columns-2 lg:columns-3">
               {testament.books.map((book) => {
                 const entry = byName.get(book);
                 if (!entry) return null;
                 return (
                   <article
                     key={book}
-                    className="rounded-lg border border-border/75 bg-card p-4"
+                    className="mb-5 break-inside-avoid rounded-lg border border-border/75 bg-card p-4"
                   >
                     <h3 className="font-en-serif text-lg leading-snug">
                       <Link

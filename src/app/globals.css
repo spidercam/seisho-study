@@ -46,6 +46,7 @@
 }
 
 :root {
+  color-scheme: light;
   --scripture-size: 1.375rem;
   --english-size: 0.975rem;
   --background: #f5f7f6;
@@ -75,9 +76,25 @@
   --gloss: #356b60;
   --selection: #e5dadf;
   --selection-foreground: #3f2847;
+  --scrollbar-thumb: color-mix(
+    in oklch,
+    var(--border) 78%,
+    var(--muted-foreground) 22%
+  );
+  --scrollbar-thumb-hover: color-mix(
+    in oklch,
+    var(--muted-foreground) 55%,
+    var(--border) 45%
+  );
+  --scrollbar-thumb-active: color-mix(
+    in oklch,
+    var(--primary) 65%,
+    var(--muted-foreground) 35%
+  );
 }
 
 .dark {
+  color-scheme: dark;
   --background: #12192f;
   --background-tint: #192441;
   --foreground: #e4e8e4;
@@ -104,6 +121,21 @@
   --gloss: #a4c9b0;
   --selection: #c493ab;
   --selection-foreground: #19213d;
+  --scrollbar-thumb: color-mix(
+    in oklch,
+    var(--border) 80%,
+    var(--muted-foreground) 20%
+  );
+  --scrollbar-thumb-hover: color-mix(
+    in oklch,
+    var(--primary) 42%,
+    var(--border) 58%
+  );
+  --scrollbar-thumb-active: color-mix(
+    in oklch,
+    var(--primary) 72%,
+    var(--border) 28%
+  );
 }
 
 ::selection {
@@ -143,6 +175,36 @@
     @apply font-sans;
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+    border-width: 2px;
+  }
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
+    border-width: 2px;
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
   }
   @media (prefers-reduced-motion: reduce) {
     html {
@@ -296,6 +358,32 @@ html[data-font-face="sans"] .scripture-en {
 
 .verse-row[data-active="true"] {
   background-color: var(--verse-active-bg);
+}
+
+.verse-row[data-highlight="yellow"] {
+  background-color: color-mix(in oklch, #f6d55c 24%, transparent);
+}
+.verse-row[data-highlight="green"] {
+  background-color: color-mix(in oklch, #52b788 20%, transparent);
+}
+.verse-row[data-highlight="blue"] {
+  background-color: color-mix(in oklch, #60a5fa 20%, transparent);
+}
+.verse-row[data-highlight="rose"] {
+  background-color: color-mix(in oklch, #f472b6 18%, transparent);
+}
+
+.dark .verse-row[data-highlight="yellow"] {
+  background-color: color-mix(in oklch, #d4a72c 22%, transparent);
+}
+.dark .verse-row[data-highlight="green"] {
+  background-color: color-mix(in oklch, #34a875 20%, transparent);
+}
+.dark .verse-row[data-highlight="blue"] {
+  background-color: color-mix(in oklch, #60a5fa 20%, transparent);
+}
+.dark .verse-row[data-highlight="rose"] {
+  background-color: color-mix(in oklch, #ec4899 20%, transparent);
 }
 
 .verse-mark {

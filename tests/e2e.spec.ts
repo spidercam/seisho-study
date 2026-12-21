@@ -135,6 +135,9 @@ test.describe("Seisho Study reader E2E", () => {
       library.getByRole("button", { name: "Anki TSV" }),
     ).toBeVisible();
 
+    await library.getByRole("searchbox").fill("John 1:1");
+    await expect(library.getByRole("listitem")).toHaveCount(1);
+
     expect(errors).toEqual([]);
   });
 
@@ -318,4 +321,191 @@ test.describe("Seisho Study reader E2E", () => {
       page.getByRole("dialog", { name: "Study library" }),
     ).toBeVisible();
   });
+});
+
+test("both footers link to support with a clear label", async ({ page }) => {
+  for (const path of ["/", "/1/"]) {
+    await page.goto(path);
+    await expect(
+      page
+        .locator("footer")
+        .getByRole("link", { name: "Support This Project", exact: true }),
+    ).toHaveAttribute("href", "/support/");
+  }
+});
+
+test("filters bookmarks by reference, Japanese title, and excerpt", async ({
+  page,
+}) => {
+  await page.goto("/1/");
+  for (const verse of [1, 10]) {
+    await page
+      .getByRole("button", { name: `Bookmark John 1:${verse}`, exact: true })
+      .click();
+  }
+  await page.keyboard.press("v");
+  const library = page.getByRole("dialog", { name: "Study library" });
+  const filter = library.getByRole("searchbox", { name: "Filter bookmarks" });
+  const items = library.getByRole("listitem");
+  await filter.fill("John 1:1");
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText("John 1:1");
+  await filter.fill("よはね");
+  await expect(items).toHaveCount(2);
+  await filter.fill("太初");
+  await expect(items).toHaveCount(1);
+  await filter.fill("Romans");
+  await expect(library.getByText("No matching bookmarks.")).toBeVisible();
+  await filter.clear();
+  await expect(items).toHaveCount(2);
+});
+
+test("Continue Reading appears on homepage after reading a chapter", async ({
+  page,
+}) => {
+  await page.goto("/romans/8/#v28");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Epistle to the Romans",
+  );
+  await page.getByRole("button", { name: "Verse 28", exact: true }).click();
+  // Navigate back to homepage via header link (triggers history save on unmount)
+  await page.getByRole("link", { name: "Seisho Study" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  const continueSection = page.getByRole("region", {
+    name: "Continue reading",
+  });
+  await expect(continueSection).toBeVisible();
+  await expect(continueSection).toContainText(/Romans 8:(27|28)/);
+  await continueSection.getByRole("link", { name: /Romans 8:/ }).click();
+  await expect(page).toHaveURL(/\/romans\/8\/#v(27|28)$/);
+});
+
+test("supports personal verse notes, highlights, and library Notes tab", async ({
+  page,
+}) => {
+  await page.goto("/1/");
+  await page
+    .getByRole("button", {
+      name: "Add note or highlight for John 1:1",
+      exact: true,
+    })
+    .click();
+
+  await page
+    .getByRole("button", { name: "Highlight John 1:1 Amber", exact: true })
+    .click();
+  await expect(page.locator("#v1")).toHaveAttribute("data-highlight", "yellow");
+
+  const textarea = page.getByRole("textbox", {
+    name: "Personal note for John 1:1",
+  });
+  await textarea.fill("Logos — echo of Genesis 1:1");
+  await page.getByRole("button", { name: "Save note", exact: true }).click();
+
+  await expect(page.locator("#v1")).toContainText(
+    "Logos — echo of Genesis 1:1",
+  );
+
+  // Verify note & highlight appear in Study Library Notes tab
+  await page.keyboard.press("v");
+  const library = page.getByRole("dialog", { name: "Study library" });
+  await library.getByRole("tab", { name: /Notes \(2\)/ }).click();
+  await expect(library).toContainText("Logos — echo of Genesis 1:1");
+  await expect(library).toContainText("Highlights (1)");
+});
+
+test("reviews saved vocabulary with spaced-repetition flashcards", async ({
+  page,
+}) => {
+  await page.goto("/1/");
+  await page.locator(".gloss-token[data-g]").first().click();
+  await page.getByRole("button", { name: /Save .* to vocabulary/i }).click();
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("v");
+  const library = page.getByRole("dialog", { name: "Study library" });
+  await library.getByRole("tab", { name: /Vocabulary \(1\)/ }).click();
+  await library.getByRole("button", { name: /Flashcards \(1 due\)/ }).click();
+
+  await library.getByRole("button", { name: "Show Answer" }).click();
+  await library.getByRole("button", { name: /^Good/ }).click();
+  await expect(library).toContainText("Review session complete!");
+});
+
+test("opens Japanese concordance from a gloss popover with book breakdown", async ({
+  page,
+}) => {
+  await page.goto("/1/");
+  await page.locator(".gloss-token[data-g]").first().click();
+  await page.getByRole("button", { name: /Find all occurrences of/ }).click();
+
+  const searchDialog = page.getByRole("dialog", { name: "Search scripture" });
+  await expect(searchDialog).toBeVisible();
+  const breakdown = searchDialog.getByRole("group", {
+    name: "Concordance breakdown by book",
+  });
+  await expect(breakdown).toBeVisible();
+  await expect(
+    breakdown.getByRole("button", { name: /^All \(/ }),
+  ).toBeVisible();
+});
+
+test("tracks chapter completion in reading plans and restores backup JSON", async ({
+  page,
+}) => {
+  await page.goto("/1/");
+  const markBtn = page.getByRole("button", { name: "Mark chapter read" });
+  await markBtn.click();
+  await expect(
+    page.getByRole("button", { name: "Chapter read" }),
+  ).toBeVisible();
+
+  await page.keyboard.press("v");
+  const library = page.getByRole("dialog", { name: "Study library" });
+  await library.getByRole("tab", { name: /Plans \(1\)/ }).click();
+  await expect(library).toContainText("1 of 21 chapters completed");
+  await expect(
+    library.getByRole("link", { name: /Next: John 2/ }),
+  ).toBeVisible();
+
+  // Restore a JSON backup into Offline & Backup tab
+  await library.getByRole("tab", { name: "Offline & Backup" }).click();
+  const backupPayload = JSON.stringify({
+    version: 1,
+    exportedAt: "2026-12-20T00:00:00.000Z",
+    bookmarks: [
+      {
+        book: "Psalms",
+        chapter: 23,
+        verse: 1,
+        snippet: "ヱホバはわが牧者なり",
+        savedAt: 1700000000000,
+      },
+    ],
+    savedWords: [],
+    notes: [
+      {
+        book: "Psalms",
+        chapter: 23,
+        verse: 1,
+        text: "Restored study note",
+        updatedAt: 1700000000000,
+      },
+    ],
+    highlights: [],
+    completedChapters: ["Psalms:23"],
+    activePlanId: "john",
+  });
+
+  await library
+    .locator('input[type="file"][aria-label="Import study backup JSON"]')
+    .setInputFiles({
+      name: "backup.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(backupPayload, "utf8"),
+    });
+
+  await expect(library).toContainText("Restored (merge):");
+  await library.getByRole("tab", { name: /Bookmarks \(1\)/ }).click();
+  await expect(library).toContainText("Psalms 23:1");
 });

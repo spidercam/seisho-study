@@ -74,7 +74,7 @@ export function ReaderFooter({
           className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/70 px-4 py-2 font-medium text-primary transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:translate-y-px"
         >
           <Heart aria-hidden className="size-4" />
-          Support Seisho Study
+          Support This Project
         </Link>
       </div>
       <p className="pt-1 text-center text-xs text-muted-foreground/90">

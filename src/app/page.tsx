@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeContinueReading } from "@/components/home-continue-reading";
 import { HomePassageSelector } from "@/components/home-passage-selector";
 import { HomeSearchBar } from "@/components/home-search-bar";
 import { SiteFooter } from "@/components/site-footer";
@@ -85,6 +86,7 @@ export default function Home() {
           </h1>
           <HomeSearchBar verseCounts={verseCounts} />
           <HomePassageSelector verseCounts={verseCounts} />
+          <HomeContinueReading verseCounts={verseCounts} />
         </div>
 
         <section

@@ -35,6 +35,12 @@ import {
   verseHash,
 } from "../src/lib/chapter.ts";
 import {
+  formatInterval,
+  isCardDue,
+  previewIntervals,
+  reviewCard,
+} from "../src/lib/flashcards.ts";
+import {
   formatVocabularyAnkiTsv,
   formatVocabularyCsv,
 } from "../src/lib/study-export.ts";
@@ -435,6 +441,43 @@ describe("chapter helpers", () => {
       /\[Noun\] beginning; first, "origin"<br>Note: Classical<br>usage<br>Ref: John 1:1/,
     );
     assert.equal(cols[2], "seisho-study john");
+  });
+
+  it("schedules spaced-repetition flashcards accurately across ratings", () => {
+    const now = Date.parse("2026-12-20T12:00:00Z");
+    assert.equal(isCardDue(undefined, now), true);
+
+    const good1 = reviewCard(undefined, "good", now);
+    assert.equal(good1.reps, 1);
+    assert.equal(good1.intervalDays, 1);
+    assert.equal(isCardDue(good1, now), false);
+    assert.equal(isCardDue(good1, good1.dueAt), true);
+
+    const good2 = reviewCard(good1, "good", good1.dueAt);
+    assert.equal(good2.reps, 2);
+    assert.equal(good2.intervalDays, 6);
+
+    const again = reviewCard(good2, "again", good2.dueAt);
+    assert.equal(again.reps, 0);
+    assert.equal(again.intervalDays, 0);
+    assert.ok(again.ease < good2.ease);
+
+    const easy = reviewCard(undefined, "easy", now);
+    assert.equal(easy.intervalDays, 4);
+    assert.ok(easy.ease > 2.5);
+
+    assert.equal(formatInterval(0), "10m");
+    assert.equal(formatInterval(1), "1d");
+    assert.equal(formatInterval(6), "6d");
+    assert.equal(formatInterval(60), "2mo");
+
+    const previews = previewIntervals(undefined, now);
+    assert.deepEqual(previews, {
+      again: "10m",
+      hard: "1d",
+      good: "1d",
+      easy: "4d",
+    });
   });
 
   it("keeps PREFERENCE_INIT_SCRIPT in layout.tsx synced with use-reading-preferences.ts keys", () => {

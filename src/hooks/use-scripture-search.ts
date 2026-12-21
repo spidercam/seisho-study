@@ -66,6 +66,7 @@ export function useScriptureSearch({
 }) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
+  const [bookFilter, setBookFilter] = useState<BookName | null>(null);
   const [searchTranslation, setSearchTranslation] =
     useState<Translation>(initialTranslation);
   const [searchJaEdition, setSearchJaEdition] =
@@ -248,12 +249,22 @@ export function useScriptureSearch({
     [deferredQuery],
   );
 
-  const { hits, truncated } = useMemo(() => {
+  const { hits, truncated, totalMatches, bookBreakdown } = useMemo(() => {
     if (!deferredQuery || searchTerms.length === 0) {
-      return { hits: [] as SearchHit[], truncated: false };
+      return {
+        hits: [] as SearchHit[],
+        truncated: false,
+        totalMatches: 0,
+        bookBreakdown: [] as { book: BookName; count: number }[],
+      };
     }
     if (!isJaQuery && deferredQuery.length < 2) {
-      return { hits: [] as SearchHit[], truncated: false };
+      return {
+        hits: [] as SearchHit[],
+        truncated: false,
+        totalMatches: 0,
+        bookBreakdown: [] as { book: BookName; count: number }[],
+      };
     }
 
     const enNeedles = isJaQuery
@@ -267,8 +278,10 @@ export function useScriptureSearch({
       : [];
     const results: SearchHit[] = [];
     let more = false;
+    let total = 0;
+    const bookCounts = new Map<BookName, number>();
 
-    outer: for (const key of requiredBuckets) {
+    for (const key of requiredBuckets) {
       const books = buckets[key];
       if (!books) continue;
       for (const [bookIndex, chapters] of books) {
@@ -281,6 +294,7 @@ export function useScriptureSearch({
         const readingChapters =
           isNt && needsReadings ? readingsByBook?.get(bookIndex) : undefined;
         const bsbBookChapters = needsBsb ? bsbByBook.get(bookIndex) : undefined;
+        const matchesBookFilter = !bookFilter || book === bookFilter;
 
         for (let chIdx = 0; chIdx < chapters.length; chIdx++) {
           const [defaultJaVerses, kjvTexts] = chapters[chIdx];
@@ -314,20 +328,24 @@ export function useScriptureSearch({
               }
 
               if (surfaceHit || readingTextMatch) {
-                results.push({
-                  book,
-                  chapter: chIdx + 1,
-                  verse: verseNum,
-                  endVerse,
-                  ja: jaText,
-                  en: enTexts[verseNum - 1] ?? "",
-                  readingMatch: readingTextMatch,
-                  matchedIn: surfaceHit ? "ja" : "reading",
-                  openInMeiji: isNt && searchJaEdition === "meiji",
-                });
-                if (results.length >= resultLimit) {
-                  more = true;
-                  break outer;
+                total++;
+                bookCounts.set(book, (bookCounts.get(book) ?? 0) + 1);
+                if (matchesBookFilter) {
+                  if (results.length < resultLimit) {
+                    results.push({
+                      book,
+                      chapter: chIdx + 1,
+                      verse: verseNum,
+                      endVerse,
+                      ja: jaText,
+                      en: enTexts[verseNum - 1] ?? "",
+                      readingMatch: readingTextMatch,
+                      matchedIn: surfaceHit ? "ja" : "reading",
+                      openInMeiji: isNt && searchJaEdition === "meiji",
+                    });
+                  } else {
+                    more = true;
+                  }
                 }
               }
             }
@@ -337,20 +355,24 @@ export function useScriptureSearch({
               if (!enText) continue;
               const lower = enText.toLowerCase();
               if (enNeedles.every((needle) => lower.includes(needle))) {
-                const verseNum = vIdx + 1;
-                const jaEntry = findMatchingJaVerse(jaVerses, verseNum);
-                results.push({
-                  book,
-                  chapter: chIdx + 1,
-                  verse: verseNum,
-                  ja: jaEntry?.[1] ?? "",
-                  en: enText,
-                  matchedIn: "en",
-                  openInMeiji: isNt && searchJaEdition === "meiji",
-                });
-                if (results.length >= resultLimit) {
-                  more = true;
-                  break outer;
+                total++;
+                bookCounts.set(book, (bookCounts.get(book) ?? 0) + 1);
+                if (matchesBookFilter) {
+                  if (results.length < resultLimit) {
+                    const verseNum = vIdx + 1;
+                    const jaEntry = findMatchingJaVerse(jaVerses, verseNum);
+                    results.push({
+                      book,
+                      chapter: chIdx + 1,
+                      verse: verseNum,
+                      ja: jaEntry?.[1] ?? "",
+                      en: enText,
+                      matchedIn: "en",
+                      openInMeiji: isNt && searchJaEdition === "meiji",
+                    });
+                  } else {
+                    more = true;
+                  }
                 }
               }
             }
@@ -359,8 +381,20 @@ export function useScriptureSearch({
       }
     }
 
-    return { hits: results, truncated: more };
+    const breakdown: { book: BookName; count: number }[] = [];
+    for (const name of bookNames) {
+      const count = bookCounts.get(name);
+      if (count) breakdown.push({ book: name, count });
+    }
+
+    return {
+      hits: results,
+      truncated: more,
+      totalMatches: total,
+      bookBreakdown: breakdown,
+    };
   }, [
+    bookFilter,
     bsbByBook,
     buckets,
     deferredQuery,
@@ -377,6 +411,7 @@ export function useScriptureSearch({
 
   useEffect(() => {
     setResultLimit(RESULTS_PAGE_SIZE);
+    setBookFilter(null);
   }, [query, scope, searchTranslation, searchJaEdition]);
 
   const retry = () => setRetryCount((n) => n + 1);
@@ -388,6 +423,8 @@ export function useScriptureSearch({
     trimmedQuery,
     scope,
     setScope,
+    bookFilter,
+    setBookFilter,
     searchTranslation,
     setSearchTranslation,
     searchJaEdition,
@@ -397,6 +434,8 @@ export function useScriptureSearch({
     referenceJump,
     hits,
     truncated,
+    totalMatches,
+    bookBreakdown,
     loading,
     loadError,
     totalLoaded,

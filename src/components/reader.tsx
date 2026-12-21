@@ -2,6 +2,7 @@
 
 import {
   BookMarked,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -38,7 +39,10 @@ import {
 import { useChapterAssets } from "@/hooks/use-chapter-assets";
 import { useReadingHistory } from "@/hooks/use-reading-history";
 import { useReadingPreferences } from "@/hooks/use-reading-preferences";
-import { useStudyLibrary } from "@/hooks/use-study-library";
+import {
+  type HighlightColor,
+  useStudyLibrary,
+} from "@/hooks/use-study-library";
 import {
   bookTitle,
   type ChapterPageData,
@@ -51,6 +55,7 @@ import {
   translations,
   verseHash,
 } from "@/lib/chapter";
+import { chapterKey } from "@/lib/reading-plans";
 import { withBasePath } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -136,6 +141,9 @@ export function Reader({ data }: { data: ChapterPageData }) {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchMounted, setSearchMounted] = useState(false);
+  const [searchInitialQuery, setSearchInitialQuery] = useState<
+    string | undefined
+  >(undefined);
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
 
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -155,10 +163,22 @@ export function Reader({ data }: { data: ChapterPageData }) {
   const {
     bookmarks,
     savedWords,
+    notes,
+    highlights,
+    completedChapters,
+    activePlanId,
     toggleBookmark,
     removeBookmark,
     toggleSavedWord,
     removeSavedWord,
+    reviewSavedWord,
+    saveNote,
+    deleteNote,
+    setHighlight,
+    toggleChapterComplete,
+    setActivePlan,
+    exportBackupJson,
+    importBackupJson,
   } = useStudyLibrary();
 
   const chapterBookmarkSet = useMemo(() => {
@@ -170,6 +190,34 @@ export function Reader({ data }: { data: ChapterPageData }) {
     }
     return set;
   }, [bookmarks, book, chapterNumber]);
+
+  const chapterNoteMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const item of notes) {
+      if (item.book === book && item.chapter === chapterNumber) {
+        map.set(item.verse, item.text);
+      }
+    }
+    return map;
+  }, [notes, book, chapterNumber]);
+
+  const chapterHighlightMap = useMemo(() => {
+    const map = new Map<number, HighlightColor>();
+    for (const item of highlights) {
+      if (item.book === book && item.chapter === chapterNumber) {
+        map.set(item.verse, item.color);
+      }
+    }
+    return map;
+  }, [highlights, book, chapterNumber]);
+
+  const isChapterComplete = useMemo(
+    () => completedChapters.includes(chapterKey(book, chapterNumber)),
+    [completedChapters, book, chapterNumber],
+  );
+
+  const studyCount =
+    bookmarks.length + savedWords.length + notes.length + highlights.length;
 
   const savedWordKeys = useMemo(
     () => new Set(savedWords.map((word) => word.key)),
@@ -438,6 +486,39 @@ export function Reader({ data }: { data: ChapterPageData }) {
     [book, chapterNumber, toggleBookmark],
   );
 
+  const handleSaveNote = useCallback(
+    (verseNumber: number, text: string, snippet: string) => {
+      saveNote({
+        book,
+        chapter: chapterNumber,
+        verse: verseNumber,
+        text,
+        snippet,
+      });
+    },
+    [book, chapterNumber, saveNote],
+  );
+
+  const handleSetHighlight = useCallback(
+    (verseNumber: number, color: HighlightColor | null, snippet: string) => {
+      setHighlight({
+        book,
+        chapter: chapterNumber,
+        verse: verseNumber,
+        color,
+        snippet,
+      });
+    },
+    [book, chapterNumber, setHighlight],
+  );
+
+  const handleFindOccurrences = useCallback((term: string) => {
+    setActiveGloss(null);
+    setSearchInitialQuery(term);
+    setSearchMounted(true);
+    setSearchOpen(true);
+  }, []);
+
   const copyActiveVerse = useCallback(() => {
     const activeNum = activeVerseRef.current;
     const allVerses = edition.paragraphs.flat();
@@ -672,12 +753,12 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 }}
               >
                 <BookMarked aria-hidden className="size-3.5" />
-                {bookmarks.length + savedWords.length > 0 && (
+                {studyCount > 0 && (
                   <span
                     aria-hidden
                     className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold text-primary-foreground tabular-nums"
                   >
-                    {bookmarks.length + savedWords.length}
+                    {studyCount}
                   </span>
                 )}
               </Button>
@@ -729,7 +810,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
               }}
             >
               <Menu aria-hidden className="size-4.5" />
-              {bookmarks.length + savedWords.length > 0 && (
+              {studyCount > 0 && (
                 <span
                   aria-hidden
                   className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary"
@@ -930,7 +1011,11 @@ export function Reader({ data }: { data: ChapterPageData }) {
                             : undefined
                         }
                         bookmarked={chapterBookmarkSet.has(verse.n)}
+                        highlightColor={chapterHighlightMap.get(verse.n)}
+                        noteText={chapterNoteMap.get(verse.n)}
                         onToggleBookmark={handleToggleBookmark}
+                        onSaveNote={handleSaveNote}
+                        onSetHighlight={handleSetHighlight}
                         onJumpToVerse={jumpToVerse}
                       />
                     ))}
@@ -970,9 +1055,25 @@ export function Reader({ data }: { data: ChapterPageData }) {
               <div />
             )}
 
-            <span className="hidden text-xs tracking-[0.18em] text-muted-foreground uppercase md:inline">
-              Chapter {chapterNumber} / {chapterCount}
-            </span>
+            <button
+              type="button"
+              onClick={() => toggleChapterComplete(book, chapterNumber)}
+              aria-pressed={isChapterComplete}
+              className={cn(
+                "inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                isChapterComplete
+                  ? "border-primary/45 bg-primary/10 text-primary hover:bg-primary/15"
+                  : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
+              )}
+            >
+              <Check
+                aria-hidden
+                className={cn("size-3.5", !isChapterComplete && "opacity-45")}
+              />
+              <span>
+                {isChapterComplete ? "Chapter read" : "Mark chapter read"}
+              </span>
+            </button>
 
             {next ? (
               <Link
@@ -1030,6 +1131,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                         )
                     : undefined
                 }
+                onFindOccurrences={handleFindOccurrences}
                 onRetry={ensureGlosses}
                 onClose={() => setActiveGloss(null)}
               />
@@ -1041,18 +1143,22 @@ export function Reader({ data }: { data: ChapterPageData }) {
             <Suspense fallback={null}>
               <SearchDialog
                 open={searchOpen}
-                onClose={() => setSearchOpen(false)}
+                onClose={() => {
+                  setSearchOpen(false);
+                  setSearchInitialQuery(undefined);
+                }}
                 triggerRef={searchTriggerRef}
                 currentBook={book}
                 currentChapter={chapterNumber}
                 preferMeiji={preferMeiji}
                 activeTranslation={translation}
+                initialQuery={searchInitialQuery}
                 onSelectVerse={handleSelectVerse}
               />
             </Suspense>
           )}
 
-          {/* Lazy-Loaded Study Library (Bookmarks, Vocabulary & Offline) */}
+          {/* Lazy-Loaded Study Library (Bookmarks, Notes, Vocabulary, Plans & Backup) */}
           {libraryMounted && (
             <Suspense fallback={null}>
               <StudyLibraryDialog
@@ -1064,8 +1170,21 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 preferMeiji={preferMeiji}
                 bookmarks={bookmarks}
                 savedWords={savedWords}
+                notes={notes}
+                highlights={highlights}
+                completedChapters={completedChapters}
+                activePlanId={activePlanId}
                 onRemoveBookmark={removeBookmark}
                 onRemoveWord={removeSavedWord}
+                onReviewWord={reviewSavedWord}
+                onDeleteNote={deleteNote}
+                onRemoveHighlight={(b, c, v) =>
+                  setHighlight({ book: b, chapter: c, verse: v, color: null })
+                }
+                onToggleChapterComplete={toggleChapterComplete}
+                onSelectPlan={setActivePlan}
+                onExportBackup={exportBackupJson}
+                onImportBackup={importBackupJson}
                 onSelectVerse={handleSelectVerse}
               />
             </Suspense>
@@ -1090,7 +1209,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 open={mobileMenuOpen}
                 onClose={() => setMobileMenuOpen(false)}
                 triggerRef={mobileMenuTriggerRef}
-                studyCount={bookmarks.length + savedWords.length}
+                studyCount={studyCount}
                 showEnglish={showEnglish}
                 parallelLabel={parallelLabel}
                 onToggleEnglish={toggleEnglish}

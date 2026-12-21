@@ -2,12 +2,42 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { type BookName, bookNames, type Gloss } from "@/lib/chapter";
-import type { SavedWord, VerseBookmark } from "@/lib/study-export";
+import { reviewCard, type SrsRating } from "@/lib/flashcards";
+import {
+  chapterKey,
+  parseChapterKey,
+  READING_PLANS,
+  type ReadingPlanId,
+} from "@/lib/reading-plans";
+import {
+  exportStudyBackup,
+  mergeStudyBackup,
+  parseStudyBackup,
+} from "@/lib/study-backup";
+import {
+  HIGHLIGHT_COLORS,
+  type HighlightColor,
+  type SavedWord,
+  type VerseBookmark,
+  type VerseHighlight,
+  type VerseNote,
+} from "@/lib/study-export";
 
-export type { SavedWord, VerseBookmark };
+export type {
+  HighlightColor,
+  ReadingPlanId,
+  SavedWord,
+  VerseBookmark,
+  VerseHighlight,
+  VerseNote,
+};
 
 export const BOOKMARKS_KEY = "seisho-study-bookmarks-v1";
 export const VOCAB_KEY = "seisho-study-vocab-v1";
+export const NOTES_KEY = "seisho-study-notes-v1";
+export const HIGHLIGHTS_KEY = "seisho-study-highlights-v1";
+export const PROGRESS_KEY = "seisho-study-progress-v1";
+export const PLAN_KEY = "seisho-study-plan-v1";
 
 const listeners = new Set<() => void>();
 
@@ -18,6 +48,13 @@ function notifyListeners() {
 function isValidBook(name: unknown): name is BookName {
   return (
     typeof name === "string" && (bookNames as readonly string[]).includes(name)
+  );
+}
+
+function isValidColor(color: unknown): color is HighlightColor {
+  return (
+    typeof color === "string" &&
+    (HIGHLIGHT_COLORS as readonly string[]).includes(color)
   );
 }
 
@@ -70,18 +107,88 @@ export function readSavedWords(): SavedWord[] {
   }
 }
 
-function writeBookmarks(next: VerseBookmark[]) {
+export function readNotes(): VerseNote[] {
   try {
-    localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+    const raw = localStorage.getItem(NOTES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is VerseNote =>
+        typeof item === "object" &&
+        item !== null &&
+        isValidBook((item as VerseNote).book) &&
+        Number.isInteger((item as VerseNote).chapter) &&
+        (item as VerseNote).chapter >= 1 &&
+        Number.isInteger((item as VerseNote).verse) &&
+        (item as VerseNote).verse >= 1 &&
+        typeof (item as VerseNote).text === "string" &&
+        (item as VerseNote).text.trim().length > 0,
+    );
   } catch {
-    // Storage unavailable
+    return [];
   }
-  notifyListeners();
 }
 
-function writeSavedWords(next: SavedWord[]) {
+export function readHighlights(): VerseHighlight[] {
   try {
-    localStorage.setItem(VOCAB_KEY, JSON.stringify(next));
+    const raw = localStorage.getItem(HIGHLIGHTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is VerseHighlight =>
+        typeof item === "object" &&
+        item !== null &&
+        isValidBook((item as VerseHighlight).book) &&
+        Number.isInteger((item as VerseHighlight).chapter) &&
+        (item as VerseHighlight).chapter >= 1 &&
+        Number.isInteger((item as VerseHighlight).verse) &&
+        (item as VerseHighlight).verse >= 1 &&
+        isValidColor((item as VerseHighlight).color),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function readCompletedChapters(): string[] {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(
+        parsed.filter(
+          (item): item is string =>
+            typeof item === "string" && parseChapterKey(item) !== null,
+        ),
+      ),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function readActivePlanId(): ReadingPlanId {
+  try {
+    const raw = localStorage.getItem(PLAN_KEY);
+    if (raw && READING_PLANS.some((plan) => plan.id === raw)) {
+      return raw as ReadingPlanId;
+    }
+    return "john";
+  } catch {
+    return "john";
+  }
+}
+
+function writeStorage(key: string, value: unknown) {
+  try {
+    localStorage.setItem(
+      key,
+      typeof value === "string" ? value : JSON.stringify(value),
+    );
   } catch {
     // Storage unavailable
   }
@@ -91,11 +198,19 @@ function writeSavedWords(next: SavedWord[]) {
 export function useStudyLibrary() {
   const [bookmarks, setBookmarks] = useState<VerseBookmark[]>([]);
   const [savedWords, setSavedWords] = useState<SavedWord[]>([]);
+  const [notes, setNotes] = useState<VerseNote[]>([]);
+  const [highlights, setHighlights] = useState<VerseHighlight[]>([]);
+  const [completedChapters, setCompletedChapters] = useState<string[]>([]);
+  const [activePlanId, setActivePlanIdState] = useState<ReadingPlanId>("john");
 
   useEffect(() => {
     const sync = () => {
       setBookmarks(readBookmarks());
       setSavedWords(readSavedWords());
+      setNotes(readNotes());
+      setHighlights(readHighlights());
+      setCompletedChapters(readCompletedChapters());
+      setActivePlanIdState(readActivePlanId());
     };
     sync();
     listeners.add(sync);
@@ -119,7 +234,7 @@ export function useStudyLibrary() {
               bookmarkId(item.book, item.chapter, item.verse) !== targetId,
           )
         : [{ ...entry, savedAt: Date.now() }, ...current];
-      writeBookmarks(next);
+      writeStorage(BOOKMARKS_KEY, next);
     },
     [],
   );
@@ -130,7 +245,7 @@ export function useStudyLibrary() {
       const next = readBookmarks().filter(
         (item) => bookmarkId(item.book, item.chapter, item.verse) !== targetId,
       );
-      writeBookmarks(next);
+      writeStorage(BOOKMARKS_KEY, next);
     },
     [],
   );
@@ -161,22 +276,188 @@ export function useStudyLibrary() {
             },
             ...current,
           ];
-      writeSavedWords(next);
+      writeStorage(VOCAB_KEY, next);
     },
     [],
   );
 
   const removeSavedWord = useCallback((key: string) => {
     const next = readSavedWords().filter((word) => word.key !== key);
-    writeSavedWords(next);
+    writeStorage(VOCAB_KEY, next);
   }, []);
+
+  const reviewSavedWord = useCallback((key: string, rating: SrsRating) => {
+    const now = Date.now();
+    const next = readSavedWords().map((word) =>
+      word.key === key
+        ? { ...word, srs: reviewCard(word.srs, rating, now) }
+        : word,
+    );
+    writeStorage(VOCAB_KEY, next);
+  }, []);
+
+  const saveNote = useCallback(
+    (entry: {
+      book: BookName;
+      chapter: number;
+      verse: number;
+      text: string;
+      snippet?: string;
+    }) => {
+      const trimmed = entry.text.trim();
+      const targetId = bookmarkId(entry.book, entry.chapter, entry.verse);
+      const others = readNotes().filter(
+        (item) => bookmarkId(item.book, item.chapter, item.verse) !== targetId,
+      );
+      if (!trimmed) {
+        writeStorage(NOTES_KEY, others);
+        return;
+      }
+      const next: VerseNote[] = [
+        {
+          book: entry.book,
+          chapter: entry.chapter,
+          verse: entry.verse,
+          text: trimmed,
+          ...(entry.snippet ? { snippet: entry.snippet } : {}),
+          updatedAt: Date.now(),
+        },
+        ...others,
+      ];
+      writeStorage(NOTES_KEY, next);
+    },
+    [],
+  );
+
+  const deleteNote = useCallback(
+    (book: BookName, chapter: number, verse: number) => {
+      const targetId = bookmarkId(book, chapter, verse);
+      const next = readNotes().filter(
+        (item) => bookmarkId(item.book, item.chapter, item.verse) !== targetId,
+      );
+      writeStorage(NOTES_KEY, next);
+    },
+    [],
+  );
+
+  const setHighlight = useCallback(
+    (entry: {
+      book: BookName;
+      chapter: number;
+      verse: number;
+      color: HighlightColor | null;
+      snippet?: string;
+    }) => {
+      const targetId = bookmarkId(entry.book, entry.chapter, entry.verse);
+      const others = readHighlights().filter(
+        (item) => bookmarkId(item.book, item.chapter, item.verse) !== targetId,
+      );
+      if (!entry.color) {
+        writeStorage(HIGHLIGHTS_KEY, others);
+        return;
+      }
+      const next: VerseHighlight[] = [
+        {
+          book: entry.book,
+          chapter: entry.chapter,
+          verse: entry.verse,
+          color: entry.color,
+          ...(entry.snippet ? { snippet: entry.snippet } : {}),
+          savedAt: Date.now(),
+        },
+        ...others,
+      ];
+      writeStorage(HIGHLIGHTS_KEY, next);
+    },
+    [],
+  );
+
+  const toggleChapterComplete = useCallback(
+    (book: BookName, chapter: number) => {
+      const key = chapterKey(book, chapter);
+      const current = readCompletedChapters();
+      const exists = current.includes(key);
+      const next = exists
+        ? current.filter((item) => item !== key)
+        : [key, ...current];
+      writeStorage(PROGRESS_KEY, next);
+    },
+    [],
+  );
+
+  const setActivePlan = useCallback((planId: ReadingPlanId) => {
+    writeStorage(PLAN_KEY, planId);
+  }, []);
+
+  const exportBackupJson = useCallback(() => {
+    return exportStudyBackup({
+      bookmarks: readBookmarks(),
+      savedWords: readSavedWords(),
+      notes: readNotes(),
+      highlights: readHighlights(),
+      completedChapters: readCompletedChapters(),
+      activePlanId: readActivePlanId(),
+    });
+  }, []);
+
+  const importBackupJson = useCallback(
+    (jsonText: string, mode: "merge" | "replace") => {
+      const incoming = parseStudyBackup(jsonText);
+      const merged = mergeStudyBackup(
+        {
+          bookmarks: readBookmarks(),
+          savedWords: readSavedWords(),
+          notes: readNotes(),
+          highlights: readHighlights(),
+          completedChapters: readCompletedChapters(),
+          activePlanId: readActivePlanId(),
+        },
+        incoming,
+        mode,
+      );
+      try {
+        localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(merged.bookmarks));
+        localStorage.setItem(VOCAB_KEY, JSON.stringify(merged.savedWords));
+        localStorage.setItem(NOTES_KEY, JSON.stringify(merged.notes));
+        localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(merged.highlights));
+        localStorage.setItem(
+          PROGRESS_KEY,
+          JSON.stringify(merged.completedChapters),
+        );
+        localStorage.setItem(PLAN_KEY, merged.activePlanId);
+      } catch {
+        // Storage unavailable
+      }
+      notifyListeners();
+      return {
+        bookmarks: merged.bookmarks.length,
+        savedWords: merged.savedWords.length,
+        notes: merged.notes.length,
+        highlights: merged.highlights.length,
+        completedChapters: merged.completedChapters.length,
+      };
+    },
+    [],
+  );
 
   return {
     bookmarks,
     savedWords,
+    notes,
+    highlights,
+    completedChapters,
+    activePlanId,
     toggleBookmark,
     removeBookmark,
     toggleSavedWord,
     removeSavedWord,
+    reviewSavedWord,
+    saveNote,
+    deleteNote,
+    setHighlight,
+    toggleChapterComplete,
+    setActivePlan,
+    exportBackupJson,
+    importBackupJson,
   };
 }

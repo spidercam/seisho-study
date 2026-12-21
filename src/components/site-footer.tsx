@@ -26,7 +26,7 @@ export function SiteFooter({ className = "" }: { className?: string }) {
             href="/support/"
             className="transition-colors hover:text-foreground hover:underline underline-offset-4"
           >
-            Support
+            Support This Project
           </Link>
         </nav>
         <p>

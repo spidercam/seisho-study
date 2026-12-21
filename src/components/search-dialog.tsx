@@ -31,6 +31,7 @@ export function SearchDialog({
   currentChapter,
   preferMeiji,
   activeTranslation,
+  initialQuery,
   onSelectVerse,
 }: {
   open: boolean;
@@ -40,6 +41,7 @@ export function SearchDialog({
   currentChapter: number;
   preferMeiji: boolean;
   activeTranslation: Translation;
+  initialQuery?: string;
   onSelectVerse: (verse: number) => void;
 }) {
   const router = useRouter();
@@ -53,6 +55,8 @@ export function SearchDialog({
     trimmedQuery,
     scope,
     setScope,
+    bookFilter,
+    setBookFilter,
     searchTranslation,
     setSearchTranslation,
     searchJaEdition,
@@ -62,6 +66,8 @@ export function SearchDialog({
     referenceJump,
     hits,
     truncated,
+    totalMatches,
+    bookBreakdown,
     loading,
     loadError,
     totalLoaded,
@@ -79,11 +85,18 @@ export function SearchDialog({
     if (open) {
       setSearchTranslation(activeTranslation);
       setSearchJaEdition(preferMeiji ? "meiji" : "taisho");
+      if (initialQuery !== undefined) {
+        setQuery(initialQuery);
+        setScope("all");
+      }
     }
   }, [
     open,
     activeTranslation,
     preferMeiji,
+    initialQuery,
+    setQuery,
+    setScope,
     setSearchTranslation,
     setSearchJaEdition,
   ]);
@@ -312,14 +325,57 @@ export function SearchDialog({
                 </span>
               ) : trimmedQuery ? (
                 <span>
-                  {hits.length}
-                  {truncated ? "+" : ""} matches
+                  {totalMatches.toLocaleString()}{" "}
+                  {totalMatches === 1 ? "verse" : "verses"}
+                  {bookBreakdown.length > 1
+                    ? ` · ${bookBreakdown.length} books`
+                    : ""}
                 </span>
               ) : (
                 <span>31,102 verses</span>
               )}
             </div>
           </div>
+
+          {bookBreakdown.length > 1 && (
+            <div
+              role="group"
+              aria-label="Concordance breakdown by book"
+              className="flex items-center gap-1.5 overflow-x-auto border-b border-border/60 bg-muted/20 px-3.5 py-2 text-[0.7rem] sm:px-4"
+            >
+              <button
+                type="button"
+                aria-pressed={bookFilter === null}
+                onClick={() => setBookFilter(null)}
+                className={cn(
+                  "shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-colors",
+                  bookFilter === null
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
+              >
+                All ({totalMatches})
+              </button>
+              {bookBreakdown.map(({ book, count }) => (
+                <button
+                  key={book}
+                  type="button"
+                  aria-pressed={bookFilter === book}
+                  onClick={() =>
+                    setBookFilter((prev) => (prev === book ? null : book))
+                  }
+                  className={cn(
+                    "shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-colors",
+                    bookFilter === book
+                      ? "border-primary/40 bg-primary/10 text-primary"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {book} ({count})
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3">
             {!trimmedQuery ? (

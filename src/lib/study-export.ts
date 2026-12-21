@@ -1,4 +1,14 @@
 import type { BookName, GlossSource } from "./chapter.ts";
+import type { SrsState } from "./flashcards.ts";
+
+export type HighlightColor = "yellow" | "green" | "blue" | "rose";
+
+export const HIGHLIGHT_COLORS: readonly HighlightColor[] = [
+  "yellow",
+  "green",
+  "blue",
+  "rose",
+];
 
 export type SavedWord = {
   key: string;
@@ -12,12 +22,31 @@ export type SavedWord = {
   chapter: number;
   verse: number;
   savedAt: number;
+  srs?: SrsState;
 };
 
 export type VerseBookmark = {
   book: BookName;
   chapter: number;
   verse: number;
+  snippet?: string;
+  savedAt: number;
+};
+
+export type VerseNote = {
+  book: BookName;
+  chapter: number;
+  verse: number;
+  text: string;
+  snippet?: string;
+  updatedAt: number;
+};
+
+export type VerseHighlight = {
+  book: BookName;
+  chapter: number;
+  verse: number;
+  color: HighlightColor;
   snippet?: string;
   savedAt: number;
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, ExternalLink, RotateCw } from "lucide-react";
+import { Bookmark, ExternalLink, RotateCw, Search } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { ScriptureFace } from "@/components/font-size";
 import {
@@ -34,6 +34,7 @@ export function GlossPopover({
   fontFace,
   isSaved,
   onToggleSave,
+  onFindOccurrences,
   onRetry,
   onClose,
 }: {
@@ -44,6 +45,7 @@ export function GlossPopover({
   fontFace: ScriptureFace;
   isSaved?: boolean;
   onToggleSave?: () => void;
+  onFindOccurrences?: (term: string) => void;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -100,6 +102,7 @@ export function GlossPopover({
             fontFace={fontFace}
             isSaved={isSaved}
             onToggleSave={onToggleSave}
+            onFindOccurrences={onFindOccurrences}
           />
         ) : error ? (
           <div className="flex items-center justify-between gap-3">
@@ -129,12 +132,14 @@ function GlossCard({
   fontFace,
   isSaved,
   onToggleSave,
+  onFindOccurrences,
 }: {
   gloss: Gloss;
   ruby?: string;
   fontFace: ScriptureFace;
   isSaved?: boolean;
   onToggleSave?: () => void;
+  onFindOccurrences?: (term: string) => void;
 }) {
   const japaneseFont = fontFace === "sans" ? "scripture-sans" : "font-serif";
   const query = encodeURIComponent(gloss.jisho);
@@ -232,7 +237,18 @@ function GlossCard({
         </p>
       ) : null}
 
-      <div className="border-t border-border/70 pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+        {onFindOccurrences && (
+          <button
+            type="button"
+            onClick={() => onFindOccurrences(gloss.lemma)}
+            aria-label={`Find all occurrences of ${gloss.lemma}`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-primary/35 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Search className="size-3" aria-hidden />
+            <span>Concordance</span>
+          </button>
+        )}
         <a
           className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
           href={`https://jisho.org/search/${query}`}
