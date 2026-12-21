@@ -841,7 +841,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
         </div>
       </header>
 
-      <div className="reader-stage">
+      <div className="reader-stage nami">
         <main
           id="scripture-content"
           data-animate={animationsReady ? "true" : "false"}

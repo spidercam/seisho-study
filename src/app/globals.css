@@ -879,27 +879,29 @@ html[data-vertical="true"][data-english="false"]
   }
 }
 
-@media screen and (min-width: 32rem) {
-  .home-title {
+@media screen {
+  .nami {
     position: relative;
+    isolation: isolate;
   }
 
-  .home-title::before,
-  .home-title::after {
+  .nami::before {
     content: "";
     position: absolute;
-    inset-block: 0;
-    left: 0;
-    width: calc(50% - 8rem);
-    background: var(--primary);
-    mask: url("/ink.webp") center / 100% 100% no-repeat;
-    opacity: 0.22;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: clamp(9rem, 18vw, 12rem);
     pointer-events: none;
-  }
-
-  .home-title::after {
-    left: auto;
-    right: 0;
-    transform: scaleX(-1);
+    background: linear-gradient(
+      to right,
+      transparent,
+      color-mix(in oklch, var(--primary) 25%, transparent) 50%,
+      var(--primary)
+    );
+    opacity: 0.42;
+    mask:
+      url("/nami.svg") right top / clamp(32rem, 60%, 54rem) 100% repeat-x,
+      linear-gradient(to bottom, black 5%, transparent);
+    mask-composite: intersect;
   }
 }
