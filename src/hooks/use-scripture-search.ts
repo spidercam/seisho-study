@@ -27,8 +27,8 @@ import {
   type Translation,
 } from "@/lib/chapter";
 
-export type SearchScope = "all" | "nt" | "ot";
-export type SearchJaEdition = "taisho" | "meiji";
+type SearchScope = "all" | "nt" | "ot";
+type SearchJaEdition = "taisho" | "meiji";
 
 export type SearchHit = {
   book: BookName;
@@ -45,7 +45,7 @@ export type SearchHit = {
 const ALL_BUCKETS: SearchBucketKey[] = ["nt", "ot1", "ot2", "ot3", "ot4"];
 const NT_BUCKETS: SearchBucketKey[] = ["nt"];
 const OT_BUCKETS: SearchBucketKey[] = ["ot1", "ot2", "ot3", "ot4"];
-export const RESULTS_PAGE_SIZE = 60;
+const RESULTS_PAGE_SIZE = 60;
 
 const surfaceTexts = cacheChapterText<SearchJaVerse>(([, text]) =>
   normalizeForHighlight(text),
@@ -55,11 +55,11 @@ const readingTexts = cacheChapterText<SearchJaVerse>(([, text]) =>
 );
 const englishTexts = cacheChapterText<string>((text) => text.toLowerCase());
 
-export function hasJapanese(text: string): boolean {
+function hasJapanese(text: string): boolean {
   return /[\u3040-\u30ff\u3400-\u9fff\uF900-\uFAFF]/.test(text);
 }
 
-export function hasKana(text: string): boolean {
+function hasKana(text: string): boolean {
   return /[\u3040-\u30ff]/.test(text);
 }
 

@@ -8,8 +8,8 @@ import {
 } from "@/lib/chapter";
 import { withBasePath } from "@/lib/site";
 
-export const PINNED_CACHE_NAME = "seisho-study-pinned-v1";
-export const OFFLINE_BOOKS_KEY = "seisho-study-offline-books-v1";
+const PINNED_CACHE_NAME = "seisho-study-pinned-v1";
+const OFFLINE_BOOKS_KEY = "seisho-study-offline-books-v1";
 
 export type OfflineProgress = {
   done: number;
@@ -44,10 +44,7 @@ function writeOfflineBooks(books: BookName[]) {
   }
 }
 
-export function buildBookOfflineUrls(
-  book: BookName,
-  chapterCount: number,
-): string[] {
+function buildBookOfflineUrls(book: BookName, chapterCount: number): string[] {
   const slug = bookSlug(book);
   const isNt = testamentFor(book) === testaments[1];
   const urls: string[] = [withBasePath(`/data/b/${slug}.json`)];

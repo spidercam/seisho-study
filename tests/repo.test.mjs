@@ -507,7 +507,7 @@ describe("chapter helpers", () => {
       "utf8",
     );
     const keys = [
-      ...hook.matchAll(/export const \w+_KEY = "(seisho-study-[^"]+)";/g),
+      ...hook.matchAll(/const \w+_KEY = "(seisho-study-[^"]+)";/g),
     ].map((match) => match[1]);
     assert.ok(keys.length >= 6, "Expected preference keys in hook");
     for (const key of keys) {

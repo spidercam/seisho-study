@@ -32,12 +32,12 @@ export type {
   VerseNote,
 };
 
-export const BOOKMARKS_KEY = "seisho-study-bookmarks-v1";
-export const VOCAB_KEY = "seisho-study-vocab-v1";
-export const NOTES_KEY = "seisho-study-notes-v1";
-export const HIGHLIGHTS_KEY = "seisho-study-highlights-v1";
-export const PROGRESS_KEY = "seisho-study-progress-v1";
-export const PLAN_KEY = "seisho-study-plan-v1";
+const BOOKMARKS_KEY = "seisho-study-bookmarks-v1";
+const VOCAB_KEY = "seisho-study-vocab-v1";
+const NOTES_KEY = "seisho-study-notes-v1";
+const HIGHLIGHTS_KEY = "seisho-study-highlights-v1";
+const PROGRESS_KEY = "seisho-study-progress-v1";
+const PLAN_KEY = "seisho-study-plan-v1";
 
 const listeners = new Set<() => void>();
 
@@ -58,11 +58,7 @@ function isValidColor(color: unknown): color is HighlightColor {
   );
 }
 
-export function bookmarkId(
-  book: BookName,
-  chapter: number,
-  verse: number,
-): string {
+function bookmarkId(book: BookName, chapter: number, verse: number): string {
   return `${book}:${chapter}:${verse}`;
 }
 
@@ -87,7 +83,7 @@ export function readBookmarks(): VerseBookmark[] {
   }
 }
 
-export function readSavedWords(): SavedWord[] {
+function readSavedWords(): SavedWord[] {
   try {
     const raw = localStorage.getItem(VOCAB_KEY);
     if (!raw) return [];
@@ -107,7 +103,7 @@ export function readSavedWords(): SavedWord[] {
   }
 }
 
-export function readNotes(): VerseNote[] {
+function readNotes(): VerseNote[] {
   try {
     const raw = localStorage.getItem(NOTES_KEY);
     if (!raw) return [];
@@ -130,7 +126,7 @@ export function readNotes(): VerseNote[] {
   }
 }
 
-export function readHighlights(): VerseHighlight[] {
+function readHighlights(): VerseHighlight[] {
   try {
     const raw = localStorage.getItem(HIGHLIGHTS_KEY);
     if (!raw) return [];

@@ -39,7 +39,7 @@ export function readRecentPassages(): RecentPassage[] {
   }
 }
 
-export function recordRecentPassage(passage: RecentPassage): void {
+function recordRecentPassage(passage: RecentPassage): void {
   try {
     const existing = readRecentPassages().filter(
       (item) =>

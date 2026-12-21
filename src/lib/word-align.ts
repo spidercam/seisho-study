@@ -1,10 +1,10 @@
 import type { CompactToken, Gloss } from "@/lib/chapter";
 
-export type EnglishSegment =
+type EnglishSegment =
   | { kind: "text"; text: string }
   | { kind: "word"; text: string; index: number };
 
-export type VerseAlignment = {
+type VerseAlignment = {
   /** Tokenized segments for each English verse in the row (parallel to `englishTexts`). */
   verses: EnglishSegment[][];
   /** For each Japanese `glossKey`, the matching English word indices in this row. */
@@ -667,7 +667,7 @@ function extractGlossTerms(gloss: Gloss): GlossTerms {
 }
 
 /** Tokenize an array of English verse texts into word and non-word segments with globally unique word indices. */
-export function tokenizeEnglishVerses(englishTexts: readonly string[]): {
+function tokenizeEnglishVerses(englishTexts: readonly string[]): {
   verses: EnglishSegment[][];
   words: { index: number; raw: string; norm: string; lemmas: string[] }[];
 } {

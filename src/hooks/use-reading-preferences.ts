@@ -8,13 +8,13 @@ import {
 } from "@/components/font-size";
 import type { Translation } from "@/lib/chapter";
 
-export const FONT_STEP_KEY = "seisho-study-font-step-v2";
-export const FONT_FACE_KEY = "seisho-study-font-face";
-export const TRANSLATION_KEY = "seisho-study-translation";
-export const SHOW_ENGLISH_KEY = "seisho-study-show-english";
-export const SHOW_FURIGANA_KEY = "seisho-study-show-furigana";
-export const SHOW_GLOSS_HINTS_KEY = "seisho-study-show-gloss-hints";
-export const VERTICAL_JA_KEY = "seisho-study-vertical-ja";
+const FONT_STEP_KEY = "seisho-study-font-step-v2";
+const FONT_FACE_KEY = "seisho-study-font-face";
+const TRANSLATION_KEY = "seisho-study-translation";
+const SHOW_ENGLISH_KEY = "seisho-study-show-english";
+const SHOW_FURIGANA_KEY = "seisho-study-show-furigana";
+const SHOW_GLOSS_HINTS_KEY = "seisho-study-show-gloss-hints";
+const VERTICAL_JA_KEY = "seisho-study-vertical-ja";
 
 function setRootDataset(key: string, value: string) {
   document.documentElement.dataset[key] = value;

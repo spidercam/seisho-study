@@ -554,7 +554,7 @@ export const VerseRow = memo(function VerseRow({
   );
 });
 
-export function CompactTokenView({
+function CompactTokenView({
   token,
   aligned,
 }: {

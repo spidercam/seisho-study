@@ -1,7 +1,11 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @import "../fonts/fonts-serif.css";
+
+@source not "../data";
+@source not "../../data";
+@source not "../../scripts";
+@source not "../../tests";
+@source not "../../README.md";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -337,6 +341,34 @@ html[data-font-face="sans"] .scripture-heading {
     transform: scale(0.97);
     opacity: 0;
   }
+
+  [data-slot="popover-content"] {
+    transition:
+      transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+      opacity 100ms ease-out;
+  }
+
+  [data-slot="popover-content"][data-starting-style],
+  [data-slot="popover-content"][data-ending-style] {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  [data-slot="popover-content"][data-side="bottom"][data-starting-style] {
+    transform: translateY(-0.25rem) scale(0.95);
+  }
+
+  [data-slot="popover-content"][data-side="top"][data-starting-style] {
+    transform: translateY(0.25rem) scale(0.95);
+  }
+
+  [data-slot="popover-content"][data-side="left"][data-starting-style] {
+    transform: translateX(0.25rem) scale(0.95);
+  }
+
+  [data-slot="popover-content"][data-side="right"][data-starting-style] {
+    transform: translateX(-0.25rem) scale(0.95);
+  }
 }
 
 .reader-main :is(button, a):focus-visible,
@@ -358,10 +390,20 @@ header:has(+ .reader-stage) :is(button, a):focus-visible {
 .verse-mark {
   min-width: 1.5rem;
   min-height: 1.5rem;
+  scroll-margin-top: 7.5rem;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 .scripture-en {
   color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground));
+  font-family: var(--font-en-serif);
+  font-size: var(--english-size);
+  line-height: 1.7;
+  font-feature-settings:
+    "kern" 1,
+    "liga" 1,
+    "onum" 0;
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
@@ -406,17 +448,6 @@ html[data-furigana="false"] .ja-verse-mark,
   }
 }
 
-.scripture-en {
-  font-family: var(--font-en-serif);
-  font-size: var(--english-size);
-  line-height: 1.7;
-  font-feature-settings:
-    "kern" 1,
-    "liga" 1,
-    "onum" 0;
-}
-
-.scripture-en-sans,
 html[data-font-face="sans"] .scripture-en {
   font-family: var(--font-sans);
   line-height: 1.72;
@@ -463,12 +494,6 @@ html[data-font-face="sans"] .scripture-en {
 }
 .dark .verse-row[data-highlight="rose"] {
   background-color: color-mix(in oklch, #ec4899 20%, transparent);
-}
-
-.verse-mark {
-  scroll-margin-top: 7.5rem;
-  font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
 }
 
 .gloss-token {
@@ -900,7 +925,8 @@ html[data-vertical="true"][data-english="false"]
     );
     opacity: 0.42;
     mask:
-      url("/nami.svg") right top / clamp(32rem, 60%, 54rem) 100% repeat-x,
+      url("../assets/nami.svg") right top / clamp(32rem, 60%, 54rem) 100%
+      repeat-x,
       linear-gradient(to bottom, black 5%, transparent);
     mask-composite: intersect;
   }
