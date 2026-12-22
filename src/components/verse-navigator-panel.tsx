@@ -216,6 +216,7 @@ export function VerseNavigatorPanel({
         anchor={anchorRef}
         align={align}
         sideOffset={8}
+        collisionAvoidance={{ side: "shift", align: "shift" }}
         aria-label="Choose a passage"
         initialFocus={() => {
           gridRef.current

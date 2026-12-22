@@ -212,10 +212,10 @@ export function HomeSearchBar({
             setQuery(event.target.value);
           }}
           onKeyDown={handleInputKeyDown}
-          placeholder="Search words or a reference"
+          placeholder="Search text or verse"
           aria-label="Search Japanese or English scripture"
           aria-controls="home-search-results"
-          className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-[0.95rem]"
+          className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-[0.95rem] [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
           <button
@@ -225,7 +225,7 @@ export function HomeSearchBar({
               setQuery("");
               inputRef.current?.focus();
             }}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <X aria-hidden className="size-4" />
           </button>

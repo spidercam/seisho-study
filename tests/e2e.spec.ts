@@ -562,3 +562,41 @@ test("verse menu copies the chosen passage on a narrow screen", async ({
     /^John 1:2\n[\s\S]+#v2$/,
   );
 });
+
+test.describe("Short touch screens", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
+
+  test("clears search and exposes multiple chapter rows without scrolling", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const input = page.getByRole("searchbox");
+    await input.tap();
+    await input.fill("John 3:16");
+    await page.getByRole("button", { name: "Clear search" }).tap();
+    await expect(input).toHaveValue("");
+    await page.getByRole("button", { name: /Select by book/ }).tap();
+    const chapter = page.getByRole("button", {
+      name: "Chapter 9",
+      exact: true,
+    });
+    await expect(chapter).toBeInViewport({ ratio: 1 });
+    await chapter.tap();
+    await expect(
+      page.getByRole("link", { name: "Read chapter" }),
+    ).toBeVisible();
+  });
+
+  test("chapter links have room for a fingertip", async ({ page }) => {
+    await page.goto("/books/");
+    const chapter = page
+      .getByRole("navigation", { name: "Genesis chapters" })
+      .getByRole("link")
+      .first();
+    const box = await chapter.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await chapter.tap();
+    await expect(page).toHaveURL(/\/genesis\/1\/$/);
+  });
+});
