@@ -120,7 +120,7 @@ export function VerseNavigator({
         <span className="font-serif text-sm font-medium">
           <BookLabel book={book} /> {chapterNumber}
           <span className="text-muted-foreground">:</span>
-          <span className="inline-block min-w-[2ch] text-left font-semibold text-foreground tabular-nums">
+          <span className="inline-block min-w-[2ch] text-left text-foreground tabular-nums">
             {activeVerse}
           </span>
         </span>

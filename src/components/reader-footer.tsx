@@ -10,8 +10,8 @@ export function ReaderFooter({
   translation: Translation;
 }) {
   return (
-    <footer className="mt-14 space-y-3 [&>p]:max-w-[72ch] border-t border-border/70 pt-6 text-xs leading-relaxed text-muted-foreground sm:text-[0.8125rem]">
-      <p>
+    <footer className="mt-14 space-y-3 border-t border-border/70 pt-6 text-xs leading-relaxed text-muted-foreground sm:text-[0.8125rem] [&>p]:mx-auto [&>p]:max-w-[72ch]">
+      <p className="text-justify">
         {hasEditions ? (
           <>
             The Meiji New Testament (<span lang="ja">明治元訳</span>) is from
@@ -30,7 +30,7 @@ export function ReaderFooter({
           </>
         )}
       </p>
-      <p>
+      <p className="text-justify">
         Typefaces:{" "}
         <a
           className="underline decoration-border underline-offset-4 hover:text-foreground"

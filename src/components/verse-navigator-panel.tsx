@@ -5,7 +5,6 @@ import {
   CaretLeft,
   CaretRight,
   Clock,
-  Crosshair,
   MagnifyingGlass,
 } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
@@ -194,7 +193,7 @@ export function VerseNavigatorPanel({
   const current =
     hasCurrent && selectedBook === book && selectedChapter === chapterNumber;
   const label =
-    "flex min-h-11 shrink-0 flex-wrap items-center px-3 pt-1 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase sm:px-4";
+    "flex min-h-11 shrink-0 flex-wrap content-center items-baseline justify-between gap-x-2 px-3 pt-1 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase sm:px-4";
   const cell =
     "flex h-10 items-center justify-center rounded-lg bg-muted/45 font-medium tabular-nums transition-colors hover:bg-primary/15 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring [&[aria-current]]:bg-primary [&[aria-current]]:text-primary-foreground";
 
@@ -252,19 +251,6 @@ export function VerseNavigatorPanel({
               className="w-full min-w-0 text-base outline-none placeholder:text-sm sm:text-sm"
             />
           </label>
-          {hasCurrent && (
-            <button
-              type="button"
-              className="flex min-h-9 max-w-1/2 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/15"
-              aria-label={`Show verses for current passage, ${japanese ? japaneseNames[book] : book} ${chapterNumber}:${activeVerse ?? 1}`}
-              onClick={() => showPassage(book, chapterNumber)}
-            >
-              <Crosshair aria-hidden className="size-4 shrink-0" />
-              <span>
-                {bookLabel(book)} {chapterNumber}:{activeVerse ?? 1}
-              </span>
-            </button>
-          )}
         </div>
 
         {bookmarks.length > 0 && !filter && (
@@ -446,11 +432,11 @@ export function VerseNavigatorPanel({
           <div className="flex min-h-0 min-w-0 flex-col">
             {selectedChapter === null ? (
               <h3 className={label} aria-live="polite">
-                <span className="mr-2 text-sm font-semibold tracking-normal text-foreground normal-case">
+                <span className="text-sm font-semibold tracking-normal text-foreground normal-case">
                   {bookLabel(selectedBook)}
                 </span>
                 {selectedBookCounts ? (
-                  <span className="text-[10px] tracking-wide sm:text-[11px]">
+                  <span className="ml-auto text-[10px] tracking-wide sm:text-[11px]">
                     {selectedBookCounts.length}{" "}
                     {selectedBookCounts.length === 1 ? "chapter" : "chapters"}
                   </span>

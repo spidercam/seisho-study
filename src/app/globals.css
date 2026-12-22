@@ -2,6 +2,7 @@
 @import "../fonts/fonts-serif.css";
 
 @source not "../data";
+@source not "../design-inspector";
 @source not "../../data";
 @source not "../../scripts";
 @source not "../../tests";

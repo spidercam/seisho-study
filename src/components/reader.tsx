@@ -1296,8 +1296,7 @@ function ChapterPicker({
         }}
       >
         <span>
-          Chapter {chapter}{" "}
-          <span className="font-normal text-muted-foreground">of {count}</span>
+          Chapter {chapter} of {count}
         </span>
         <CaretDown
           aria-hidden
