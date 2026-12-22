@@ -66,6 +66,7 @@ export type ActiveVerseStore = {
 export function VerseNavigator({
   book,
   chapterNumber,
+  chapterCount,
   activeVerseStore,
   preferMeiji,
   onSelectVerse,
@@ -73,6 +74,7 @@ export function VerseNavigator({
 }: {
   book: BookName;
   chapterNumber: number;
+  chapterCount: number;
   activeVerseStore: ActiveVerseStore;
   preferMeiji: boolean;
   onSelectVerse: (verse: number) => void;
@@ -141,6 +143,7 @@ export function VerseNavigator({
             anchorRef={triggerRef}
             book={book}
             chapterNumber={chapterNumber}
+            chapterCount={chapterCount}
             activeVerse={activeVerse}
             preferMeiji={preferMeiji}
             onSelectVerse={onSelectVerse}

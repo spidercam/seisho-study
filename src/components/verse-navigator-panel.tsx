@@ -21,6 +21,7 @@ import {
   Popover,
   PopoverContent,
 } from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   BookLabel,
   chapterHref,
@@ -51,6 +52,7 @@ export function VerseNavigatorPanel({
   anchorRef,
   book,
   chapterNumber,
+  chapterCount,
   activeVerse,
   preferMeiji = false,
   onSelectVerse,
@@ -62,6 +64,7 @@ export function VerseNavigatorPanel({
   anchorRef: React.RefObject<HTMLElement | null>;
   book?: BookName;
   chapterNumber?: number;
+  chapterCount?: number;
   activeVerse?: number;
   preferMeiji?: boolean;
   onSelectVerse?: (verse: number) => void;
@@ -524,9 +527,22 @@ export function VerseNavigatorPanel({
               }}
             >
               {!selectedBookCounts ? (
-                <p className="col-span-full px-1 py-2 text-xs text-muted-foreground">
-                  Loading chapters…
-                </p>
+                <>
+                  <span className="sr-only" role="status">
+                    Loading chapters…
+                  </span>
+                  {Array.from(
+                    {
+                      length:
+                        selectedBook === book && chapterCount
+                          ? chapterCount
+                          : 18,
+                    },
+                    (_, index) => (
+                      <Skeleton key={index} className="h-10 rounded-lg" />
+                    ),
+                  )}
+                </>
               ) : selectedChapter === null ? (
                 selectedBookCounts.map((_, index) => (
                   <button

@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HighlightedText } from "@/components/highlighted-text";
+import { SearchResultsSkeleton } from "@/components/search-results-skeleton";
 import japaneseNames from "@/data/japanese-book-names.json";
 import {
   type SearchHit,
@@ -51,6 +52,7 @@ export function HomeSearchBar({
     searchJaEdition,
     setSearchJaEdition,
     isJaQuery,
+    needsReadings,
     searchTerms,
     referenceJump,
     hits,
@@ -364,9 +366,15 @@ export function HomeSearchBar({
                 Type at least 2 characters for English search, or enter a
                 reference like <span className="font-medium">John 3:16</span>.
               </p>
+            ) : !referenceJump && hits.length === 0 && loading ? (
+              <SearchResultsSkeleton
+                home
+                japanese={isJaQuery}
+                readings={needsReadings}
+              />
             ) : !referenceJump && hits.length === 0 ? (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                {loading ? "Searching 31,102 verses…" : "No matching verses."}
+                No matching verses.
               </p>
             ) : (
               <>

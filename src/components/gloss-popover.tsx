@@ -15,6 +15,7 @@ import {
   PopoverHeader,
   PopoverTitle,
 } from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Gloss } from "@/lib/chapter";
 import { cn } from "@/lib/utils";
 
@@ -124,7 +125,29 @@ export function GlossPopover({
             </button>
           </div>
         ) : loading ? (
-          <p className="text-sm text-muted-foreground">Loading gloss…</p>
+          <>
+            <span role="status" className="sr-only">
+              Loading gloss…
+            </span>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <Skeleton className="h-5 w-12" />
+                <Skeleton className="h-5 w-16" />
+                <Skeleton className="ml-auto h-[1.375rem] w-16" />
+              </div>
+              <div className="flex items-center gap-2.5 pt-0.5 text-2xl leading-tight">
+                <Skeleton className="h-lh w-14" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            </div>
+            <div className="flex h-lh items-center text-sm leading-relaxed">
+              <Skeleton className="h-3.5 w-2/3" />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+              <Skeleton className="h-[1.625rem] w-31" />
+              <Skeleton className="h-4 w-38" />
+            </div>
+          </>
         ) : null}
       </PopoverContent>
     </Popover>

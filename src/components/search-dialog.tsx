@@ -12,6 +12,8 @@ import { useRouter } from "next/navigation";
 import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HighlightedText } from "@/components/highlighted-text";
+import { SearchResultsSkeleton } from "@/components/search-results-skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import japaneseNames from "@/data/japanese-book-names.json";
 import {
   type SearchHit,
@@ -67,6 +69,7 @@ export function SearchDialog({
     searchJaEdition,
     setSearchJaEdition,
     isJaQuery,
+    needsReadings,
     searchTerms,
     referenceJump,
     hits,
@@ -184,6 +187,14 @@ export function SearchDialog({
       if (selected) navigateToHit(selected);
     }
   };
+
+  const waitingForHits =
+    loading &&
+    !referenceJump &&
+    hits.length === 0 &&
+    (isJaQuery || trimmedQuery.length >= 2);
+  const breakdownClass =
+    "flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border/60 bg-muted/20 px-3.5 py-2 text-[0.7rem] sm:px-4";
 
   return (
     <Dialog.Root
@@ -342,44 +353,55 @@ export function SearchDialog({
             </div>
           </div>
 
-          {bookBreakdown.length > 1 && (
-            <div
-              role="group"
-              aria-label="Concordance breakdown by book"
-              className="flex items-center gap-1.5 overflow-x-auto border-b border-border/60 bg-muted/20 px-3.5 py-2 text-[0.7rem] sm:px-4"
-            >
-              <button
-                type="button"
-                aria-pressed={bookFilter === null}
-                onClick={() => setBookFilter(null)}
-                className={cn(
-                  "shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-colors",
-                  bookFilter === null
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border bg-card text-muted-foreground hover:text-foreground",
-                )}
+          {waitingForHits ? (
+            <div className={breakdownClass} aria-hidden="true">
+              {[1, 2, 3, 4, 5, 6].map((item) => (
+                <Skeleton
+                  key={item}
+                  className="h-[calc(1lh+0.375rem)] w-24 shrink-0 rounded-full"
+                />
+              ))}
+            </div>
+          ) : (
+            bookBreakdown.length > 1 && (
+              <div
+                role="group"
+                aria-label="Concordance breakdown by book"
+                className={breakdownClass}
               >
-                All ({totalMatches})
-              </button>
-              {bookBreakdown.map(({ book, count }) => (
                 <button
-                  key={book}
                   type="button"
-                  aria-pressed={bookFilter === book}
-                  onClick={() =>
-                    setBookFilter((prev) => (prev === book ? null : book))
-                  }
+                  aria-pressed={bookFilter === null}
+                  onClick={() => setBookFilter(null)}
                   className={cn(
                     "shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-colors",
-                    bookFilter === book
+                    bookFilter === null
                       ? "border-primary/40 bg-primary/10 text-primary"
                       : "border-border bg-card text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {book} ({count})
+                  All ({totalMatches})
                 </button>
-              ))}
-            </div>
+                {bookBreakdown.map(({ book, count }) => (
+                  <button
+                    key={book}
+                    type="button"
+                    aria-pressed={bookFilter === book}
+                    onClick={() =>
+                      setBookFilter((prev) => (prev === book ? null : book))
+                    }
+                    className={cn(
+                      "shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-colors",
+                      bookFilter === book
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : "border-border bg-card text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {book} ({count})
+                  </button>
+                ))}
+              </div>
+            )
           )}
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3">
@@ -415,9 +437,14 @@ export function SearchDialog({
               <p className="px-2 py-8 text-center text-sm text-muted-foreground">
                 Type at least 2 characters for English search.
               </p>
+            ) : waitingForHits ? (
+              <SearchResultsSkeleton
+                japanese={isJaQuery}
+                readings={needsReadings}
+              />
             ) : !referenceJump && hits.length === 0 ? (
               <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-                {loading ? "Searching…" : "No matching verses found."}
+                No matching verses found.
               </p>
             ) : (
               <>

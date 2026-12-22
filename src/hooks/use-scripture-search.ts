@@ -434,6 +434,7 @@ export function useScriptureSearch({
     searchJaEdition,
     setSearchJaEdition,
     isJaQuery,
+    needsReadings,
     searchTerms,
     referenceJump,
     hits,

@@ -722,6 +722,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
             </Link>
 
             <VerseNavigator
+              chapterCount={chapterCount}
               book={book}
               chapterNumber={chapterNumber}
               activeVerseStore={activeVerseStore}
