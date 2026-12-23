@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import japaneseNames from "@/data/japanese-book-names.json";
 import {
   loadBsbSearchBucket,
@@ -103,11 +103,6 @@ export function useScriptureSearch({
     number[]
   > | null>(initialVerseCounts);
 
-  const loadedKeysRef = useRef(new Set<SearchBucketKey>());
-  const loadedBsbKeysRef = useRef(new Set<SearchBucketKey>());
-  const loadedMeijiRef = useRef(false);
-  const loadedReadingsRef = useRef(false);
-
   useEffect(() => {
     if (!enabled || verseCounts) return;
     loadVerseCounts()
@@ -133,83 +128,47 @@ export function useScriptureSearch({
     return parseVerseReference(trimmedQuery, verseCounts, japaneseNames);
   }, [trimmedQuery, verseCounts]);
 
-  // Load core search buckets progressively without cancelling in-flight requests
+  // Asset loaders cache successful and pending requests. Subscribe again when
+  // filters change so a late response can never leave a missing index skipped.
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     setLoadError(false);
-
-    for (const key of requiredBuckets) {
-      if (loadedKeysRef.current.has(key)) continue;
-      loadSearchBucket(key)
-        .then((data) => {
-          loadedKeysRef.current.add(key);
-          if (active) {
-            setBuckets((prev) => (prev[key] ? prev : { ...prev, [key]: data }));
-          }
-        })
-        .catch(() => {
-          if (active) setLoadError(true);
-        });
-    }
-    return () => {
-      active = false;
+    const onError = () => {
+      if (active) setLoadError(true);
     };
-  }, [enabled, requiredBuckets, retryCount]);
-
-  // Lazy-load BSB search buckets only when BSB search is selected
-  useEffect(() => {
-    if (!enabled || !needsBsb) return;
-    let active = true;
-    setLoadError(false);
 
     for (const key of requiredBuckets) {
-      if (loadedBsbKeysRef.current.has(key)) continue;
-      loadBsbSearchBucket(key)
-        .then((data) => {
-          loadedBsbKeysRef.current.add(key);
-          if (active) {
+      loadSearchBucket(key).then((data) => {
+        if (active)
+          setBuckets((prev) => (prev[key] ? prev : { ...prev, [key]: data }));
+      }, onError);
+      if (needsBsb) {
+        loadBsbSearchBucket(key).then((data) => {
+          if (active)
             setBsbBuckets((prev) =>
               prev[key] ? prev : { ...prev, [key]: data },
             );
-          }
-        })
-        .catch(() => {
-          if (active) setLoadError(true);
-        });
+        }, onError);
+      }
+    }
+    if (needsMeijiNt) {
+      loadMeijiNtSearch().then((data) => {
+        if (active) setMeijiNtBooks(data);
+      }, onError);
     }
     return () => {
       active = false;
     };
-  }, [enabled, needsBsb, requiredBuckets, retryCount]);
-
-  // Lazy-load Meiji NT search index only when Meiji NT is selected
-  useEffect(() => {
-    if (!enabled || !needsMeijiNt || loadedMeijiRef.current) return;
-    let active = true;
-    setLoadError(false);
-
-    loadMeijiNtSearch()
-      .then((data) => {
-        loadedMeijiRef.current = true;
-        if (active) setMeijiNtBooks(data);
-      })
-      .catch(() => {
-        if (active) setLoadError(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [enabled, needsMeijiNt, retryCount]);
+  }, [enabled, requiredBuckets, needsBsb, needsMeijiNt, retryCount]);
 
   // Lazy-load NT furigana reading index only when the query contains kana
   useEffect(() => {
-    if (!enabled || !needsReadings || loadedReadingsRef.current) return;
+    if (!enabled || !needsReadings) return;
     let active = true;
 
     loadNtReadingsSearch()
       .then((data) => {
-        loadedReadingsRef.current = true;
         if (active) setNtReadingBooks(data);
       })
       .catch(() => {
@@ -293,7 +252,8 @@ export function useScriptureSearch({
 
     for (const key of requiredBuckets) {
       const books = buckets[key];
-      if (!books) continue;
+      if (!books || (needsBsb && !bsbBuckets[key])) continue;
+      if (key === "nt" && needsMeijiNt && !meijiByBook) continue;
       for (const [bookIndex, chapters] of books) {
         const book = bookNames[bookIndex];
         const isNt = key === "nt";
@@ -399,12 +359,14 @@ export function useScriptureSearch({
     };
   }, [
     bookFilter,
+    bsbBuckets,
     bsbByBook,
     buckets,
     deferredQuery,
     isJaQuery,
     meijiByBook,
     needsBsb,
+    needsMeijiNt,
     needsReadings,
     readingsByBook,
     requiredBuckets,

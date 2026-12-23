@@ -444,7 +444,9 @@ export function SearchDialog({
               />
             ) : !referenceJump && hits.length === 0 ? (
               <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-                No matching verses found.
+                {loadError
+                  ? "Search incomplete. Retry to load missing verses."
+                  : "No matching verses found."}
               </p>
             ) : (
               <>

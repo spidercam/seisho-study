@@ -4,9 +4,9 @@
 
 ## Reading a passage
 
-The reader opens at John 1. Open the passage reference to switch between **Old Testament** and **New Testament**, jump back to recently read passages, or search by English, Taishō, Meiji, or kana book names across both. The Old Testament books use the 1887 Meiji text. Tap kanji or selected katakana terms to see English glosses and headword readings. These books have no inline furigana.
+On the homepage, search for a passage, choose a book and chapter, or open a popular chapter such as [John 1](https://www.seishostudy.org/1/). Open the passage reference to switch between **Old Testament** and **New Testament**, jump back to recently read passages, or search by English, Taishō, Meiji, or kana book names across both. The Old Testament books use the 1887 Meiji text. Tap kanji or selected katakana terms to see English glosses and headword readings. These books have no inline furigana.
 
-In the New Testament, use the **Taishō / Meiji** switch above the verses to switch editions, or select the other Japanese edition in the parallel column selector (**KJV / BSB / Meiji** or **Taishō**) to compare both public-domain Japanese translations side by side at the same passage.
+In the New Testament, use the **Taishō / Meiji** switch above the verses to switch Japanese editions. The parallel column shows your selected English translation.
 
 - **大正改訳 (1917)** is the default edition, usually called 文語訳.
 - **明治元訳 (1880)** is the earlier New Testament. The Old Testament was completed in 1887, which is why the whole Bible is often dated 1887.
@@ -17,7 +17,7 @@ The passage reference in the header follows the verse as you scroll. Open it to 
 
 Tap an underlined word or name to open an English gloss without moving the surrounding text. Selecting Japanese text still works for copying passages without opening a gloss. The gloss shows the headword, reading, part of speech and a link to Jisho. If the passage uses a different reading, the card shows that reading too. Entries marked 文語の注 are study notes for literary Japanese.
 
-Choose **KJV** (the default) or **BSB** above the verses. Use the **Parallel** button in the header to show or hide English. Choosing either translation also restores hidden English text. The display menu controls text size, [Furifont](https://furifont.antfu.me/) Serif or Sans, furigana and gloss underlines. Hiding the underlines leaves lookups available. Furigana uses modern kana while the base characters retain their original spelling. The browser remembers these display settings and the English translation and visibility. The theme follows the system until you choose light or dark. Use the search button or `/` to search Japanese and KJV English text across all 31,102 verses.
+Choose **KJV** (the default) or **BSB** above the verses. Use the **Parallel** button in the header to show or hide English. Choosing either translation also restores hidden English text. The display menu controls text size, [Furifont](https://furifont.antfu.me/) Serif or Sans, furigana and gloss underlines. Hiding the underlines leaves lookups available. Furigana uses modern kana while the base characters retain their original spelling. The browser remembers these display settings and the English translation and visibility. The theme follows the system until you choose light or dark. Use the search button or `/` to search Japanese or English text. Choose KJV or BSB and narrow the search to either testament with **OT** or **NT**.
 
 | Key | Action |
 | --- | --- |
@@ -32,7 +32,7 @@ Choose **KJV** (the default) or **BSB** above the verses. Use the **Parallel** b
 
 Click a verse number or choose a verse in the passage menu to update the address, or click the copy icon beside a verse number to copy the passage text and permalink. Scrolling and the `j` / `k` shortcuts update the header without changing the verse in the URL.
 
-Paths are relative to the site root. John 1 uses `/`, and later chapters of John use numeric paths such as [`/3/#v16`](https://www.seishostudy.org/3/#v16) (named paths like `/john/3/` also resolve with canonical links to the numeric URLs). Other books use lowercase, hyphenated names, as in [`/1-corinthians/13/`](https://www.seishostudy.org/1-corinthians/13/). For the Meiji edition, add `?ed=meiji` before the verse fragment, as in [Mark 16:20](https://www.seishostudy.org/mark/16/?ed=meiji#v20).
+Paths are relative to the site root. The homepage uses `/`. John 1 uses `/1/`, and later chapters of John use numeric paths such as [`/3/#v16`](https://www.seishostudy.org/3/#v16) (named paths like `/john/3/` also resolve with canonical links to the numeric URLs). Other books use lowercase, hyphenated names, as in [`/1-corinthians/13/`](https://www.seishostudy.org/1-corinthians/13/). For the Meiji edition, add `?ed=meiji` before the verse fragment, as in [Mark 16:20](https://www.seishostudy.org/mark/16/?ed=meiji#v20).
 
 ## Local development
 

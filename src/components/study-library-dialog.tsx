@@ -261,6 +261,7 @@ export function StudyLibraryDialog({
       );
       setOfflineBooks(updated);
     } catch (error) {
+      controller.abort();
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         setOfflineError(
           error instanceof Error ? error.message : "Download failed.",

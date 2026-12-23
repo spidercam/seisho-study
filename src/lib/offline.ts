@@ -89,10 +89,12 @@ export async function downloadBooksOffline(
       const existing = await cache.match(url);
       if (!existing) {
         const res = await fetch(url, { signal });
-        if (res.ok) {
-          await cache.put(url, res);
+        if (!res.ok) {
+          throw new Error(`Download failed (${res.status}). Please try again.`);
         }
+        await cache.put(url, res);
       }
+      signal?.throwIfAborted();
       done += 1;
       onProgress?.({ done, total });
     }
