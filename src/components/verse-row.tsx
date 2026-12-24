@@ -12,6 +12,7 @@ import {
   X,
 } from "@phosphor-icons/react/ssr";
 import {
+  type CSSProperties,
   Fragment,
   memo,
   type PointerEvent as ReactPointerEvent,
@@ -54,6 +55,16 @@ function plainJapaneseText(tokens: readonly CompactToken[]): string {
 
 type HoveredWord =
   { side: "ja"; glossKey: string } | { side: "en"; enIdx: number };
+
+// Estimate full-width character advances, including ruby wider than its base.
+// A square-root measure lets longer verses grow in both dimensions.
+function verticalMeasure(tokens: readonly CompactToken[]) {
+  const length = tokens.reduce((sum, token) => {
+    if (typeof token === "string") return sum + token.length;
+    return sum + Math.max(token[0].length, (token[2]?.length ?? 0) * 0.53);
+  }, 0);
+  return Math.ceil(Math.sqrt(length * 2.5));
+}
 
 export const VerseRow = memo(function VerseRow({
   book,
@@ -108,6 +119,7 @@ export const VerseRow = memo(function VerseRow({
     }
   }, [editorOpen, noteText]);
 
+  const measure = useMemo(() => verticalMeasure(verse.t), [verse.t]);
   const verseEnd = verse.end ?? verse.n;
   const verseLabel = verse.end ? `${verse.n}–${verse.end}` : String(verse.n);
   const reference = `${book} ${chapterNumber}:${verseLabel}`;
@@ -333,7 +345,11 @@ export const VerseRow = memo(function VerseRow({
             </Menu.Portal>
           </Menu.Root>
         </div>
-        <p lang="ja" className="scripture min-w-0 flex-1">
+        <p
+          lang="ja"
+          className="scripture min-w-0 flex-1"
+          style={{ "--verse-measure": measure } as CSSProperties}
+        >
           {verse.t.map((token, tokenIndex) => (
             <CompactTokenView
               key={tokenIndex}

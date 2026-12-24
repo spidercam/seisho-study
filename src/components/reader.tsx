@@ -10,6 +10,7 @@ import {
   Columns,
   List,
   MagnifyingGlass,
+  TextAlignLeft,
 } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -951,8 +952,8 @@ export function Reader({ data }: { data: ChapterPageData }) {
           </section>
 
           <div className="mt-4">
-            <div className="reader-controls-bar flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-              <div className="flex min-w-0 items-center gap-3 md:pl-9">
+            <div className="reader-controls-bar flex max-[480px]:grid max-[480px]:grid-cols-[auto_auto] flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 max-[480px]:contents md:pl-9">
                 {hasEditions ? (
                   <div
                     className={cn(selectorClass, "shrink-0")}
@@ -982,6 +983,44 @@ export function Reader({ data }: { data: ChapterPageData }) {
                     {currentEditionMeta?.shortTitle} {edition.year}
                   </span>
                 )}
+                <div
+                  role="group"
+                  aria-label="Japanese writing direction"
+                  className={cn(
+                    selectorClass,
+                    "print-hidden shrink-0 max-[480px]:col-span-full max-[480px]:row-start-2 max-[480px]:justify-self-center",
+                  )}
+                >
+                  {[false, true].map((vertical) => (
+                    <button
+                      key={String(vertical)}
+                      type="button"
+                      aria-label={
+                        vertical
+                          ? "Vertical Japanese (縦書き)"
+                          : "Horizontal Japanese (横書き)"
+                      }
+                      aria-pressed={verticalMode === vertical}
+                      title={
+                        vertical
+                          ? "Read Japanese vertically"
+                          : "Read Japanese horizontally"
+                      }
+                      onClick={() => {
+                        if (verticalMode !== vertical) toggleVerticalMode();
+                      }}
+                      className={cn(
+                        optionClass,
+                        "inline-flex w-10 items-center justify-center px-0 sm:px-0",
+                      )}
+                    >
+                      <TextAlignLeft
+                        aria-hidden
+                        className={cn("size-5", vertical && "rotate-90")}
+                      />
+                    </button>
+                  ))}
+                </div>
                 {editionError && editionId === "meiji" ? (
                   <button
                     type="button"
@@ -993,7 +1032,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                   </button>
                 ) : (
                   <span
-                    className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline"
+                    className="hidden min-w-0 truncate text-sm text-muted-foreground lg:inline"
                     lang="ja"
                   >
                     {editionLoading && linkEdition === "meiji"
@@ -1310,10 +1349,6 @@ export function Reader({ data }: { data: ChapterPageData }) {
                   setLibraryMounted(true);
                   setLibraryOpen(true);
                 }}
-                resolvedTheme={resolvedTheme}
-                onToggleTheme={() =>
-                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
-                }
                 hasStudyAids={hasStudyAids}
                 hasFurigana={hasFurigana}
                 step={fontStep}

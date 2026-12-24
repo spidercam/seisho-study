@@ -143,6 +143,43 @@
   );
 }
 
+/* Paperback ivory, sumi ink and a vermilion accent. */
+html.bunko {
+  color-scheme: light;
+  --background: #f7f0df;
+  --background-tint: #faf5e8;
+  --foreground: #342d26;
+  --card: #fdf8ec;
+  --popover: #fffbf1;
+  --primary: #904331;
+  --secondary: #e8ddc6;
+  --secondary-foreground: #51422e;
+  --muted: #eee5d2;
+  --muted-foreground: #6b5c49;
+  --accent: #ecdfc4;
+  --accent-foreground: #483724;
+  --border: #d6c7ab;
+  --verse-active-bg: #f1e5cc;
+  --verse-hover-bg: #f4ead5;
+  --gloss: #80633a;
+  --selection: #e4c9ac;
+  --selection-foreground: #38251c;
+}
+
+.bunko .reader-stage.nami::before {
+  display: none;
+}
+
+.bunko .verse-mark {
+  font-family: var(--font-en-serif);
+}
+
+.bunko .verse-row[data-active="true"] .ja-verse-mark .verse-mark {
+  background: transparent;
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
 ::selection {
   background-color: var(--selection);
   color: var(--selection-foreground);
@@ -764,7 +801,38 @@ html[data-english="false"]
   }
 }
 
-/* Vertical Japanese reading mode (縦書き, single-column Japanese only) */
+/* Each parallel verse forms a centered block of right-to-left columns.
+   Long passages scroll within the Japanese column, keeping English in place. */
+html[data-vertical="true"]:not([data-english="false"]) .ja-cell {
+  flex-direction: row-reverse;
+  justify-content: center;
+  min-width: 0;
+  gap: 0.25rem;
+  padding-block: 1.25rem;
+}
+
+html[data-vertical="true"]:not([data-english="false"]) .ja-verse-mark {
+  padding-top: 0;
+}
+
+html[data-vertical="true"]:not([data-english="false"]) .scripture {
+  writing-mode: vertical-rl;
+  line-break: strict;
+  text-wrap: balance;
+  flex: 0 1 auto;
+  line-height: 2.35;
+  max-height: clamp(6em, var(--verse-measure) * 1em, max(13em, 56svh));
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+html[data-vertical="true"] .scripture .gloss-token {
+  writing-mode: inherit;
+  text-underline-position: left;
+  text-underline-offset: 0.2em;
+}
+
+/* Japanese alone flows across a single continuous spread. */
 html[data-vertical="true"][data-english="false"] .reader-main {
   max-width: 72rem;
 }
@@ -835,12 +903,6 @@ html[data-vertical="true"][data-english="false"]
   .scripture-article
   .english-cell {
   display: none;
-}
-
-html[data-vertical="true"][data-english="false"]
-  .scripture-article
-  .gloss-token {
-  text-underline-offset: 0.2em;
 }
 
 /* Clean print layout for studying/printing chapters */

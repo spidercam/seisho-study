@@ -54,7 +54,7 @@ if not characters:
     sys.exit("No scripture tokens found under src/data")
 
 # Version tag lets us force regeneration when the slicing strategy changes.
-SLICE_SCHEMA_VERSION = 3
+SLICE_SCHEMA_VERSION = 4
 FALLBACK_CHARS = set("帓湱獾靀鸅鸆麆麣齑齼𤧚")
 FAMILIES = ("Sans", "Serif")
 # Noto TC covers rare characters absent from both Furifont faces.
@@ -236,7 +236,7 @@ for family in FAMILIES:
     # Instantiate the variable font once at wght=400 and subset to the full bible
     # first so per-slice subsetting is fast and exact.
     base_options = subset.Options()
-    base_options.layout_features = ["liga", "kern", "ccmp"]
+    base_options.layout_features = ["liga", "kern", "ccmp", "vert", "vrt2"]
     base_options.name_IDs.append(13)
     base_options.name_IDs.append(14)
     base_subsetter = subset.Subsetter(base_options)
@@ -262,7 +262,7 @@ for family in FAMILIES:
             continue
         slice_font = TTFont(io.BytesIO(base_bytes))
         opts = subset.Options()
-        opts.layout_features = ["liga", "kern", "ccmp"]
+        opts.layout_features = ["liga", "kern", "ccmp", "vert", "vrt2"]
         opts.name_IDs.append(13)
         opts.name_IDs.append(14)
         sub = subset.Subsetter(opts)

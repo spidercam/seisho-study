@@ -2,6 +2,7 @@
 
 import type * as React from "react";
 import { SCRIPTURE_SIZES, type ScriptureFace } from "@/components/font-size";
+import { ReadingTheme } from "@/components/reading-theme";
 import { Button } from "@/components/ui/button";
 import {
   isAnchorOutsidePress,
@@ -160,13 +161,15 @@ export function FontSettingsPanel({
           </p>
         </div>
 
+        <ReadingTheme onFace={onFace} />
+
         <div className="space-y-2 border-t border-border/80 pt-3">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Reading &amp; Study Aids
           </p>
           <SettingToggleRow
             label="Vertical Japanese (縦書き)"
-            description="Single-column right-to-left layout"
+            description="Read top to bottom, from right to left"
             checked={verticalMode}
             onToggle={onToggleVerticalMode}
           />

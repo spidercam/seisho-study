@@ -128,22 +128,12 @@ export function useReadingPreferences({
       const nextVal = !prev;
       setRootDataset("english", String(nextVal));
       saveStorage(SHOW_ENGLISH_KEY, String(nextVal));
-      if (nextVal) {
-        setVerticalMode(false);
-        setRootDataset("vertical", "false");
-        saveStorage(VERTICAL_JA_KEY, "false");
-      }
       return nextVal;
     });
   }, [onClearGloss]);
 
   const setEnglishVisible = useCallback(
     (visible: boolean) => {
-      if (visible) {
-        setVerticalMode(false);
-        setRootDataset("vertical", "false");
-        saveStorage(VERTICAL_JA_KEY, "false");
-      }
       setShowEnglish((prev) => {
         if (prev === visible) return prev;
         onClearGloss();
@@ -194,11 +184,6 @@ export function useReadingPreferences({
       const nextVal = !prev;
       setRootDataset("vertical", String(nextVal));
       saveStorage(VERTICAL_JA_KEY, String(nextVal));
-      if (nextVal) {
-        setShowEnglish(false);
-        setRootDataset("english", "false");
-        saveStorage(SHOW_ENGLISH_KEY, "false");
-      }
       return nextVal;
     });
   }, [onBeforeLayoutChange, onClearGloss]);

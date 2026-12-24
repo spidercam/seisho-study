@@ -1,17 +1,11 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import {
-  BookBookmark,
-  BookOpen,
-  Columns,
-  Moon,
-  Sun,
-  X,
-} from "@phosphor-icons/react/ssr";
+import { BookBookmark, BookOpen, Columns, X } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import type * as React from "react";
 import { SCRIPTURE_SIZES, type ScriptureFace } from "@/components/font-size";
+import { ReadingTheme } from "@/components/reading-theme";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -24,8 +18,6 @@ export function MobileMenuDrawer({
   parallelLabel,
   onToggleEnglish,
   onOpenLibrary,
-  resolvedTheme,
-  onToggleTheme,
   hasStudyAids,
   hasFurigana,
   step,
@@ -47,8 +39,6 @@ export function MobileMenuDrawer({
   parallelLabel: string;
   onToggleEnglish: () => void;
   onOpenLibrary: () => void;
-  resolvedTheme: string | undefined;
-  onToggleTheme: () => void;
   hasStudyAids: boolean;
   hasFurigana: boolean;
   step: number;
@@ -64,7 +54,6 @@ export function MobileMenuDrawer({
 }) {
   const atMin = step <= 0;
   const atMax = step >= SCRIPTURE_SIZES.length - 1;
-  const isDark = resolvedTheme === "dark";
 
   return (
     <Dialog.Root
@@ -140,26 +129,7 @@ export function MobileMenuDrawer({
                 onToggle={onToggleEnglish}
               />
 
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/80"
-              >
-                <span className="flex items-center gap-2.5">
-                  {isDark ? (
-                    <Sun aria-hidden className="size-4 text-muted-foreground" />
-                  ) : (
-                    <Moon
-                      aria-hidden
-                      className="size-4 text-muted-foreground"
-                    />
-                  )}
-                  <span>Color Theme</span>
-                </span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {isDark ? "Dark" : "Light"}
-                </span>
-              </button>
+              <ReadingTheme onFace={onFace} />
 
               <Link
                 href="/books/"
@@ -289,7 +259,7 @@ export function MobileMenuDrawer({
               )}
               <MobileSwitchRow
                 label="Vertical Japanese (縦書き)"
-                description="Single-column right-to-left layout"
+                description="Read top to bottom, from right to left"
                 checked={verticalMode}
                 onToggle={onToggleVerticalMode}
               />

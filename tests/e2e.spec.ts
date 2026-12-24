@@ -236,7 +236,101 @@ test.describe("Seisho Study reader E2E", () => {
       .click();
     await page.getByRole("switch", { name: /Vertical Japanese/ }).click();
     await expect(page.locator("html")).toHaveAttribute("data-vertical", "true");
-    await expect(page.locator("html")).toHaveAttribute("data-english", "false");
+    await expect(page.locator("#v1 .scripture")).toHaveCSS(
+      "writing-mode",
+      "vertical-rl",
+    );
+    await expect(page.locator("#v1 .scripture-en")).toBeVisible();
+    await expect(page.locator("#v1 .scripture-en")).toHaveCSS(
+      "writing-mode",
+      "horizontal-tb",
+    );
+  });
+
+  test("remembers vertical Japanese independently of parallel reading", async ({
+    page,
+  }) => {
+    await page.goto("/1/");
+    const toggle = page.getByRole("button", { name: /Vertical Japanese/ });
+    const english = page.locator("#v1 .scripture-en");
+    const width = await english.evaluate((el) => el.clientWidth);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#v1 .gloss-token").first()).toHaveCSS(
+      "writing-mode",
+      "vertical-rl",
+    );
+    await expect(english).toHaveJSProperty("clientWidth", width);
+    await page.reload();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: /Hide .* parallel/ }).click();
+    await expect(page.locator(".scripture-article")).toHaveCSS(
+      "writing-mode",
+      "vertical-rl",
+    );
+    await page.getByRole("button", { name: "BSB", exact: true }).click();
+    await expect(english).toBeVisible();
+    await expect(page.locator("#v1 .scripture")).toHaveCSS(
+      "writing-mode",
+      "vertical-rl",
+    );
+    await page.getByRole("button", { name: /Horizontal Japanese/ }).click();
+    await expect(page.locator("#v1 .scripture")).toHaveCSS(
+      "writing-mode",
+      "horizontal-tb",
+    );
+  });
+
+  test("Book theme and adaptive vertical columns", async ({ page }) => {
+    await page.goto("/1/");
+    const vertical = page.getByRole("button", { name: /Vertical Japanese/ });
+    await vertical.click();
+    await page
+      .getByRole("button", { name: "Reading and typography settings" })
+      .click();
+    await page.getByRole("button", { name: "Book", exact: true }).click();
+    await expect(page.locator("html")).toHaveClass(/bunko/);
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(page.locator("html")).toHaveClass(/bunko/);
+    await expect(vertical).toHaveAttribute("aria-pressed", "true");
+    const height = (n: number) =>
+      page.locator(`#v${n} .scripture`).evaluate((el) => el.clientHeight);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await height(3)).toBeGreaterThan(await height(2));
+    await page.setViewportSize({ width: 320, height: 740 });
+    const ja = await page
+      .getByRole("group", { name: "Japanese Bible edition" })
+      .boundingBox();
+    const en = await page
+      .getByRole("group", { name: "English translation" })
+      .boundingBox();
+    expect(ja?.y).toEqual(en?.y);
+    expect((await vertical.boundingBox())?.y).toBeGreaterThan(ja?.y ?? 0);
+    await page.getByRole("button", { name: "Open reader menu" }).click();
+    await page.getByRole("button", { name: "Dark", exact: true }).click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+  });
+
+  test("keeps vertical Japanese and horizontal English within a phone screen", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/1/");
+    await page.getByRole("button", { name: /Vertical Japanese/ }).click();
+    const verse = page.locator("#v1");
+    await expect(verse.locator("rt").first()).toBeVisible();
+    await expect(verse.locator(".scripture")).toHaveCSS(
+      "writing-mode",
+      "vertical-rl",
+    );
+    await expect(verse.locator(".scripture-en")).toHaveCSS(
+      "writing-mode",
+      "horizontal-tb",
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(375);
   });
 
   test("highlights corresponding words bidirectionally on hover across Taishō/Meiji and KJV/BSB", async ({
