@@ -38,6 +38,7 @@ import { loadVerseCounts } from "@/lib/assets";
 import {
   type BookName,
   bookNames,
+  type Edition,
   meijiBookNames,
   normalizeJapaneseSearch,
   testamentFor,
@@ -54,7 +55,7 @@ export function VerseNavigatorPanel({
   chapterNumber,
   chapterCount,
   activeVerse,
-  preferMeiji = false,
+  linkEdition,
   onSelectVerse,
   align = "start",
   initialVerseCounts,
@@ -66,7 +67,7 @@ export function VerseNavigatorPanel({
   chapterNumber?: number;
   chapterCount?: number;
   activeVerse?: number;
-  preferMeiji?: boolean;
+  linkEdition?: Edition["id"];
   onSelectVerse?: (verse: number) => void;
   align?: "start" | "center";
   initialVerseCounts?: Record<BookName, number[]>;
@@ -275,7 +276,7 @@ export function VerseNavigatorPanel({
                 <Link
                   key={`${item.book}-${item.chapter}-${item.verse}`}
                   href={
-                    chapterHref(item.book, item.chapter, preferMeiji) +
+                    chapterHref(item.book, item.chapter, linkEdition) +
                     verseHash(item.verse)
                   }
                   prefetch={false}
@@ -308,7 +309,7 @@ export function VerseNavigatorPanel({
               <Link
                 key={`${item.book}-${item.chapter}`}
                 href={
-                  chapterHref(item.book, item.chapter, preferMeiji) +
+                  chapterHref(item.book, item.chapter, linkEdition) +
                   verseHash(item.verse)
                 }
                 prefetch={false}
@@ -468,7 +469,7 @@ export function VerseNavigatorPanel({
                     href={chapterHref(
                       selectedBook,
                       selectedChapter,
-                      preferMeiji,
+                      linkEdition,
                     )}
                     onNavigate={(event) => {
                       onOpenChange(false);
@@ -582,7 +583,7 @@ export function VerseNavigatorPanel({
                           chapterHref(
                             selectedBook,
                             selectedChapter,
-                            preferMeiji,
+                            linkEdition,
                           ) + verseHash(verse)
                         }
                         onNavigate={(event) => {

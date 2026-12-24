@@ -128,7 +128,7 @@ export function SearchDialog({
         return;
       }
       router.push(
-        chapterHref(ref.book, ref.chapter, openInMeiji) +
+        chapterHref(ref.book, ref.chapter, openInMeiji ? "meiji" : undefined) +
           verseHash(targetVerse),
       );
     },
@@ -155,8 +155,11 @@ export function SearchDialog({
         return;
       }
       router.push(
-        chapterHref(hit.book, hit.chapter, hit.openInMeiji) +
-          verseHash(hit.verse),
+        chapterHref(
+          hit.book,
+          hit.chapter,
+          hit.openInMeiji ? "meiji" : undefined,
+        ) + verseHash(hit.verse),
       );
     },
     [currentBook, currentChapter, onClose, onSelectVerse, preferMeiji, router],
@@ -463,9 +466,7 @@ export function SearchDialog({
                           chapterHref(
                             referenceJump.book,
                             referenceJump.chapter,
-                            searchJaEdition === "meiji" &&
-                              testamentFor(referenceJump.book) ===
-                                testaments[1],
+                            searchJaEdition,
                           ) + verseHash(referenceJump.verse ?? 1)
                         }
                         prefetch={false}
@@ -538,7 +539,7 @@ export function SearchDialog({
                             chapterHref(
                               hit.book,
                               hit.chapter,
-                              hit.openInMeiji,
+                              hit.openInMeiji ? "meiji" : undefined,
                             ) + verseHash(hit.verse)
                           }
                           prefetch={false}

@@ -57,7 +57,7 @@ export type Translation = keyof typeof translations;
 export type KjvVerse = { n: number; text: string };
 
 export type Edition = {
-  id: "taisho" | "meiji";
+  id: "taisho" | "meiji" | "kougo";
   label: string;
   year: string;
   book: string;
@@ -65,7 +65,7 @@ export type Edition = {
 };
 
 export type CompactEdition = {
-  id: "taisho" | "meiji";
+  id: Edition["id"];
   label: string;
   year: string;
   book: string;
@@ -246,10 +246,12 @@ export function chapterPath(book: BookName, chapterNumber: number): string {
 export function chapterHref(
   book: BookName,
   chapterNumber: number,
-  preferMeiji = false,
+  edition?: Edition["id"],
 ): string {
   const pathname = chapterPath(book, chapterNumber);
-  return preferMeiji && testamentFor(book) === testaments[1]
+  if (process.env.NODE_ENV === "development" && edition === "kougo")
+    return `${pathname}?ed=kougo`;
+  return edition === "meiji" && testamentFor(book) === testaments[1]
     ? `${pathname}?ed=meiji`
     : pathname;
 }
@@ -552,6 +554,11 @@ export type ChapterPageData = {
   chapterNumber: number;
   chapterCount: number;
   edition: CompactEdition;
+  preview?: CompactEdition & {
+    heading?: string;
+    note?: string;
+    glosses?: Record<string, CompactGloss>;
+  };
   hasEditions: boolean;
   hasStudyAids: boolean;
   kjv: string[];

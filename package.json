@@ -9,6 +9,7 @@
   },
   "scripts": {
     "fonts": "python3 scripts/subset-fonts.py",
+    "prepare:kougo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/prepare-kougo.mjs",
     "static-data": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-static-data.mjs",
     "dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-static-data.mjs && python3 scripts/subset-fonts.py && next dev --hostname 127.0.0.1 --port 3847",
     "dev:lan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-static-data.mjs && python3 scripts/subset-fonts.py && next dev --hostname 0.0.0.0 --port 3847",

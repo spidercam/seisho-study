@@ -44,7 +44,7 @@ export function ShortcutsDialog({
         },
         {
           keys: ["e"],
-          description: "Switch Taishō / Meiji edition",
+          description: "Switch Japanese edition",
           hidden: !hasEditions,
         },
         { keys: ["c"], description: "Copy active verse and link" },

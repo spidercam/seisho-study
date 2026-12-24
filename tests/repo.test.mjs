@@ -194,13 +194,13 @@ describe("chapter helpers", () => {
   });
 
   it("formats chapterHref without leaking ?ed=meiji onto Old Testament links", () => {
-    assert.equal(chapterHref("Genesis", 1, true), "/genesis/1/");
-    assert.equal(chapterHref("Malachi", 4, true), "/malachi/4/");
-    assert.equal(chapterHref("John", 1, false), "/1/");
-    assert.equal(chapterHref("John", 1, true), "/1/?ed=meiji");
-    assert.equal(chapterHref("John", 3, true), "/3/?ed=meiji");
-    assert.equal(chapterHref("Mark", 16, true), "/mark/16/?ed=meiji");
-    assert.equal(chapterHref("Mark", 16, false), "/mark/16/");
+    assert.equal(chapterHref("Genesis", 1, "meiji"), "/genesis/1/");
+    assert.equal(chapterHref("Malachi", 4, "meiji"), "/malachi/4/");
+    assert.equal(chapterHref("John", 1), "/1/");
+    assert.equal(chapterHref("John", 1, "meiji"), "/1/?ed=meiji");
+    assert.equal(chapterHref("John", 3, "meiji"), "/3/?ed=meiji");
+    assert.equal(chapterHref("Mark", 16, "meiji"), "/mark/16/?ed=meiji");
+    assert.equal(chapterHref("Mark", 16), "/mark/16/");
     assert.equal(verseHash(1), "");
     assert.equal(verseHash(16), "#v16");
   });

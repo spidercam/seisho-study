@@ -3,7 +3,7 @@
 import { ArrowRight, Check } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { useMemo } from "react";
-import { type BookName, chapterHref } from "@/lib/chapter";
+import { type BookName, chapterHref, type Edition } from "@/lib/chapter";
 import {
   chapterKey,
   computePlanProgress,
@@ -20,7 +20,7 @@ export function ReadingPlansPanel({
   completedChapters,
   activePlanId,
   verseCounts,
-  preferMeiji,
+  linkEdition,
   onSelectPlan,
   onToggleChapter,
   onCloseDialog,
@@ -28,7 +28,7 @@ export function ReadingPlansPanel({
   completedChapters: string[];
   activePlanId: ReadingPlanId;
   verseCounts: Record<BookName, number[]> | null;
-  preferMeiji: boolean;
+  linkEdition?: Edition["id"];
   onSelectPlan: (id: ReadingPlanId) => void;
   onToggleChapter: (book: BookName, chapter: number) => void;
   onCloseDialog: () => void;
@@ -141,7 +141,7 @@ export function ReadingPlansPanel({
                 href={chapterHref(
                   activeProgress.nextChapter.book,
                   activeProgress.nextChapter.chapter,
-                  preferMeiji,
+                  linkEdition,
                 )}
                 prefetch={false}
                 onNavigate={() => onCloseDialog()}
@@ -194,7 +194,7 @@ export function ReadingPlansPanel({
                     />
                   </button>
                   <Link
-                    href={chapterHref(ref.book, ref.chapter, preferMeiji)}
+                    href={chapterHref(ref.book, ref.chapter, linkEdition)}
                     prefetch={false}
                     onNavigate={() => onCloseDialog()}
                     className="px-2 py-1 font-medium hover:underline"

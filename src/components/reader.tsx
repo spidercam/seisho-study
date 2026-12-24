@@ -51,6 +51,8 @@ import {
   type CompactToken,
   chapterHref,
   type Edition,
+  expandGloss,
+  type Gloss,
   type Translation,
   testamentFor,
   translations,
@@ -103,6 +105,16 @@ function plainJapaneseText(tokens: readonly CompactToken[]): string {
 }
 
 const editionMeta = {
+  ...(process.env.NODE_ENV === "development"
+    ? {
+        kougo: {
+          title: "Colloquial Japanese",
+          shortTitle: "Kōgo",
+          year: "1955",
+          label: "口語訳",
+        },
+      }
+    : {}),
   taisho: {
     title: "Taishō Revision",
     shortTitle: "Taishō",
@@ -127,8 +139,8 @@ export function Reader({ data }: { data: ChapterPageData }) {
     book,
     chapterNumber,
     chapterCount,
-    hasEditions,
-    hasStudyAids,
+    hasEditions: hasMeijiAlternative,
+    preview,
     previous,
     next,
   } = data;
@@ -225,9 +237,26 @@ export function Reader({ data }: { data: ChapterPageData }) {
     [savedWords],
   );
 
-  // Only preserve ?ed=meiji in links when the user explicitly chose the
-  // secondary Meiji edition in a New Testament book.
-  const preferMeiji = hasEditions && editionId === "meiji";
+  const editionIds = useMemo(() => {
+    const ids = [data.edition.id];
+    if (hasMeijiAlternative) ids.push("meiji");
+    if (preview) ids.push(preview.id);
+    return ids;
+  }, [data.edition.id, hasMeijiAlternative, preview]);
+  const hasEditions = editionIds.length > 1;
+  const linkEdition = editionId === data.edition.id ? undefined : editionId;
+  const isPreviewEdition = Boolean(preview && editionId === preview.id);
+  const previewGlosses = useMemo(() => {
+    if (!preview?.glosses) return null;
+    const expanded: Record<string, Gloss> = {};
+    for (const [key, entry] of Object.entries(preview.glosses)) {
+      expanded[key] = expandGloss(entry);
+    }
+    return expanded;
+  }, [preview?.glosses]);
+  const hasStudyAids = isPreviewEdition
+    ? Boolean(previewGlosses)
+    : data.hasStudyAids;
 
   const {
     meijiEdition,
@@ -245,14 +274,22 @@ export function Reader({ data }: { data: ChapterPageData }) {
   } = useChapterAssets({
     book,
     chapterNumber,
-    hasEditions,
-    hasStudyAids,
+    hasEditions: hasMeijiAlternative,
+    hasStudyAids: data.hasStudyAids,
     next,
-    prefetchMeiji: preferMeiji,
+    prefetchMeiji: linkEdition === "meiji",
   });
 
+  const activeGlosses = isPreviewEdition ? previewGlosses : glosses;
+  const activeGlossLoading = isPreviewEdition ? false : glossLoading;
+  const activeGlossError = isPreviewEdition ? false : glossError;
+
   const edition =
-    editionId === "meiji" && meijiEdition ? meijiEdition : data.edition;
+    preview && editionId === preview.id
+      ? preview
+      : hasMeijiAlternative && editionId === "meiji" && meijiEdition
+        ? meijiEdition
+        : data.edition;
 
   const totalVerses = data.kjv.length;
 
@@ -347,7 +384,9 @@ export function Reader({ data }: { data: ChapterPageData }) {
       const requestedEdition = new URLSearchParams(window.location.search).get(
         "ed",
       );
-      if (hasEditions && requestedEdition === "meiji") {
+      if (preview && requestedEdition === preview.id) {
+        setEditionId(preview.id);
+      } else if (hasMeijiAlternative && requestedEdition === "meiji") {
         setEditionId("meiji");
         ensureMeiji();
       } else {
@@ -389,7 +428,8 @@ export function Reader({ data }: { data: ChapterPageData }) {
     chapterNumber,
     data.edition.id,
     ensureMeiji,
-    hasEditions,
+    hasMeijiAlternative,
+    preview,
     pendingVerseRef,
     setActiveVerseImperative,
     totalVerses,
@@ -417,9 +457,10 @@ export function Reader({ data }: { data: ChapterPageData }) {
       pendingVerseRef.current = nearestVerse();
       setActiveGloss(null);
       setEditionId(nextId);
-      if (nextId === "meiji" && !meijiEdition) ensureMeiji();
+      if (hasMeijiAlternative && nextId === "meiji" && !meijiEdition)
+        ensureMeiji();
       const url = new URL(window.location.href);
-      if (nextId === "taisho") {
+      if (nextId === data.edition.id) {
         url.searchParams.delete("ed");
       } else {
         url.searchParams.set("ed", nextId);
@@ -430,7 +471,14 @@ export function Reader({ data }: { data: ChapterPageData }) {
         url.pathname + url.search + url.hash,
       );
     },
-    [editionId, ensureMeiji, meijiEdition, pendingVerseRef],
+    [
+      data.edition.id,
+      hasMeijiAlternative,
+      editionId,
+      ensureMeiji,
+      meijiEdition,
+      pendingVerseRef,
+    ],
   );
 
   const handleSelectTranslation = useCallback(
@@ -459,7 +507,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
       const verseNum = verseAttr ? Number(verseAttr) : activeVerseRef.current;
 
       setGlossPopoverMounted(true);
-      if (!glosses && !glossLoading) ensureGlosses();
+      if (!isPreviewEdition && !glosses && !glossLoading) ensureGlosses();
 
       setActiveGloss((prev) =>
         prev?.anchor === target
@@ -472,7 +520,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
             },
       );
     },
-    [activeVerseRef, ensureGlosses, glossLoading, glosses],
+    [activeVerseRef, ensureGlosses, glossLoading, glosses, isPreviewEdition],
   );
 
   const handleToggleBookmark = useCallback(
@@ -535,7 +583,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
       { length: verseEnd - verse.n + 1 },
       (_, idx) => english[verse.n + idx - 1] || "[Omitted in BSB]",
     ).join(" ");
-    const url = `${window.location.origin}${withBasePath(chapterHref(book, chapterNumber, preferMeiji))}${verseHash(verse.n)}`;
+    const url = `${window.location.origin}${withBasePath(chapterHref(book, chapterNumber, linkEdition))}${verseHash(verse.n)}`;
     const lines = [
       `${book} ${chapterNumber}:${verseLabel}`,
       jaText,
@@ -555,7 +603,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
     chapterNumber,
     edition.paragraphs,
     english,
-    preferMeiji,
+    linkEdition,
     showEnglish,
     translation,
   ]);
@@ -628,10 +676,10 @@ export function Reader({ data }: { data: ChapterPageData }) {
         }
       } else if (event.key === "[" && previous) {
         event.preventDefault();
-        router.push(chapterHref(previous.book, previous.chapter, preferMeiji));
+        router.push(chapterHref(previous.book, previous.chapter, linkEdition));
       } else if (event.key === "]" && next) {
         event.preventDefault();
-        router.push(chapterHref(next.book, next.chapter, preferMeiji));
+        router.push(chapterHref(next.book, next.chapter, linkEdition));
       } else if (event.key === "/") {
         event.preventDefault();
         setSearchMounted(true);
@@ -661,7 +709,9 @@ export function Reader({ data }: { data: ChapterPageData }) {
         toggleFurigana();
       } else if (hasEditions && event.key === "e") {
         event.preventDefault();
-        chooseEdition(editionId === "taisho" ? "meiji" : "taisho");
+        chooseEdition(
+          editionIds[(editionIds.indexOf(editionId) + 1) % editionIds.length],
+        );
       }
     };
 
@@ -672,11 +722,12 @@ export function Reader({ data }: { data: ChapterPageData }) {
     chooseEdition,
     copyActiveVerse,
     editionId,
+    editionIds,
     hasEditions,
     hasFurigana,
     jumpToVerse,
     next,
-    preferMeiji,
+    linkEdition,
     previous,
     resolvedTheme,
     router,
@@ -726,7 +777,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
               book={book}
               chapterNumber={chapterNumber}
               activeVerseStore={activeVerseStore}
-              preferMeiji={preferMeiji}
+              linkEdition={linkEdition}
               onSelectVerse={handleSelectVerse}
               buttonRef={navTriggerRef}
             />
@@ -872,22 +923,28 @@ export function Reader({ data }: { data: ChapterPageData }) {
               <ChapterArrow
                 direction="previous"
                 target={previous}
-                preferMeiji={preferMeiji}
+                linkEdition={linkEdition}
               />
               <ChapterPicker
                 book={book}
                 chapter={chapterNumber}
                 count={chapterCount}
-                preferMeiji={preferMeiji}
+                linkEdition={linkEdition}
               />
               <ChapterArrow
                 direction="next"
                 target={next}
-                preferMeiji={preferMeiji}
+                linkEdition={linkEdition}
               />
             </nav>
-            {hasStudyAids && (
-              <p className="print-hidden mt-3 text-xs leading-relaxed text-balance text-muted-foreground">
+            {data.hasStudyAids && (
+              <p
+                aria-hidden={!hasStudyAids || undefined}
+                className={cn(
+                  "print-hidden mt-3 text-xs leading-relaxed text-balance text-muted-foreground",
+                  !hasStudyAids && "pointer-events-none invisible select-none",
+                )}
+              >
                 Tap a kanji for its English gloss
               </p>
             )}
@@ -895,57 +952,63 @@ export function Reader({ data }: { data: ChapterPageData }) {
 
           <div className="mt-4">
             <div className="reader-controls-bar flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-              <div className="flex flex-wrap items-center gap-3 md:pl-9">
+              <div className="flex min-w-0 items-center gap-3 md:pl-9">
                 {hasEditions ? (
                   <div
-                    className={selectorClass}
+                    className={cn(selectorClass, "shrink-0")}
                     role="group"
                     aria-label="Japanese Bible edition"
                   >
-                    {(["taisho", "meiji"] as const).map((id) => (
+                    {editionIds.map((id) => (
                       <button
                         key={id}
                         type="button"
                         className={optionClass}
                         aria-pressed={id === editionId}
-                        aria-label={`${editionMeta[id].title} (${editionMeta[id].label}), ${editionMeta[id].year}`}
+                        aria-label={`${editionMeta[id]?.title} (${editionMeta[id]?.label}), ${id === data.edition.id ? data.edition.year : editionMeta[id]?.year}`}
                         onPointerEnter={
-                          id === "meiji" ? ensureMeiji : undefined
+                          hasMeijiAlternative && id === "meiji"
+                            ? ensureMeiji
+                            : undefined
                         }
                         onClick={() => chooseEdition(id)}
                       >
-                        {editionMeta[id].shortTitle}
+                        {editionMeta[id]?.shortTitle}
                       </button>
                     ))}
                   </div>
                 ) : (
-                  <span className="text-sm font-medium">
-                    {currentEditionMeta.shortTitle} {edition.year}
+                  <span className="shrink-0 text-sm font-medium">
+                    {currentEditionMeta?.shortTitle} {edition.year}
                   </span>
                 )}
                 {editionError && editionId === "meiji" ? (
                   <button
                     type="button"
                     onClick={ensureMeiji}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-destructive hover:underline"
+                    className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-destructive hover:underline"
                   >
-                    <ArrowClockwise aria-hidden className="size-3" />
+                    <ArrowClockwise aria-hidden className="size-3 shrink-0" />
                     Meiji failed to load — Retry
                   </button>
                 ) : (
                   <span
-                    className="hidden text-sm text-muted-foreground sm:inline"
+                    className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline"
                     lang="ja"
                   >
-                    {editionLoading ? "読み込み中…" : edition.label}
-                    {hasEditions && !editionLoading && ` (${edition.year})`}
+                    {editionLoading && linkEdition === "meiji"
+                      ? "読み込み中…"
+                      : edition.label}
+                    {hasEditions &&
+                      !(editionLoading && linkEdition === "meiji") &&
+                      ` (${edition.year})`}
                   </span>
                 )}
               </div>
 
-              <div className="reader-en-controls flex flex-wrap items-center gap-3">
+              <div className="reader-en-controls flex min-w-0 items-center gap-3">
                 <div
-                  className={selectorClass}
+                  className={cn(selectorClass, "shrink-0")}
                   role="group"
                   aria-label="English translation"
                 >
@@ -968,13 +1031,13 @@ export function Reader({ data }: { data: ChapterPageData }) {
                     <button
                       type="button"
                       onClick={ensureBsb}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-destructive hover:underline"
+                      className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-destructive hover:underline"
                     >
-                      <ArrowClockwise aria-hidden className="size-3" />
+                      <ArrowClockwise aria-hidden className="size-3 shrink-0" />
                       BSB unavailable (showing KJV) — Retry
                     </button>
                   ) : (
-                    <span className="hidden text-sm text-muted-foreground sm:inline">
+                    <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline">
                       {bsbLoading && translation === "BSB" && !bsbChapter
                         ? "Loading BSB…"
                         : translations[translation]}
@@ -983,6 +1046,24 @@ export function Reader({ data }: { data: ChapterPageData }) {
               </div>
             </div>
 
+            {process.env.NODE_ENV === "development" &&
+              preview &&
+              edition === preview && (
+                <div className="mt-3 text-sm text-muted-foreground">
+                  <p>
+                    Development preview · <span lang="ja">口語訳</span> (1955) ·{" "}
+                    <a className="underline" href="https://ekotoba.org/">
+                      eKotoba
+                    </a>
+                  </p>
+                  {preview.note && <p>{preview.note}</p>}
+                  {preview.heading && (
+                    <p className="mt-3 scripture-heading" lang="ja">
+                      {preview.heading}
+                    </p>
+                  )}
+                </div>
+              )}
             {/* Verse-by-Verse Reader (delegated gloss clicks, continuous DOM) */}
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: delegates clicks from focusable child <button class="gloss-token"> elements */}
             <article
@@ -991,10 +1072,12 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 !hasFurigana && "edition-no-furigana",
               )}
               onPointerEnter={() => {
-                if (!glosses && !glossLoading) ensureGlosses();
+                if (!isPreviewEdition && !glosses && !glossLoading)
+                  ensureGlosses();
               }}
               onPointerDown={() => {
-                if (!glosses && !glossLoading) ensureGlosses();
+                if (!isPreviewEdition && !glosses && !glossLoading)
+                  ensureGlosses();
               }}
               onClick={handleArticleClick}
             >
@@ -1009,12 +1092,12 @@ export function Reader({ data }: { data: ChapterPageData }) {
                         key={verse.n}
                         book={book}
                         chapterNumber={chapterNumber}
-                        preferMeiji={preferMeiji}
+                        linkEdition={linkEdition}
                         verse={verse}
                         showEnglish={showEnglish}
                         translation={translation}
                         english={english}
-                        glosses={glosses}
+                        glosses={hasStudyAids ? activeGlosses : null}
                         activeGlossKey={
                           activeGloss?.verse === verse.n
                             ? activeGloss.glossKey
@@ -1042,7 +1125,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
           >
             {previous ? (
               <Link
-                href={chapterHref(previous.book, previous.chapter, preferMeiji)}
+                href={chapterHref(previous.book, previous.chapter, linkEdition)}
                 className={cn(
                   buttonVariants({ variant: "outline", size: "lg" }),
                   "h-11 gap-1 px-2 sm:gap-2 sm:px-4",
@@ -1087,7 +1170,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
 
             {next ? (
               <Link
-                href={chapterHref(next.book, next.chapter, preferMeiji)}
+                href={chapterHref(next.book, next.chapter, linkEdition)}
                 className={cn(
                   buttonVariants({ variant: "outline", size: "lg" }),
                   "h-11 gap-1 px-2 sm:gap-2 sm:px-4",
@@ -1117,22 +1200,22 @@ export function Reader({ data }: { data: ChapterPageData }) {
               <GlossPopover
                 active={activeGloss}
                 gloss={
-                  activeGloss && glosses
-                    ? glosses[activeGloss.glossKey]
+                  activeGloss && activeGlosses
+                    ? activeGlosses[activeGloss.glossKey]
                     : undefined
                 }
-                loading={glossLoading || !glosses}
-                error={glossError}
+                loading={activeGlossLoading || !activeGlosses}
+                error={activeGlossError}
                 fontFace={fontFace}
                 isSaved={
                   activeGloss ? savedWordKeys.has(activeGloss.glossKey) : false
                 }
                 onToggleSave={
-                  activeGloss && glosses?.[activeGloss.glossKey]
+                  activeGloss && activeGlosses?.[activeGloss.glossKey]
                     ? () =>
                         toggleSavedWord(
                           activeGloss.glossKey,
-                          glosses[activeGloss.glossKey],
+                          activeGlosses[activeGloss.glossKey],
                           {
                             book,
                             chapter: chapterNumber,
@@ -1160,7 +1243,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 triggerRef={searchTriggerRef}
                 currentBook={book}
                 currentChapter={chapterNumber}
-                preferMeiji={preferMeiji}
+                preferMeiji={linkEdition === "meiji"}
                 activeTranslation={translation}
                 initialQuery={searchInitialQuery}
                 onSelectVerse={handleSelectVerse}
@@ -1177,7 +1260,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 triggerRef={libraryTriggerRef}
                 currentBook={book}
                 currentChapter={chapterNumber}
-                preferMeiji={preferMeiji}
+                linkEdition={linkEdition}
                 bookmarks={bookmarks}
                 savedWords={savedWords}
                 notes={notes}
@@ -1257,7 +1340,10 @@ export function Reader({ data }: { data: ChapterPageData }) {
             </div>
           )}
 
-          <ReaderFooter hasEditions={hasEditions} translation={translation} />
+          <ReaderFooter
+            hasEditions={hasMeijiAlternative}
+            translation={translation}
+          />
         </main>
       </div>
     </div>
@@ -1268,12 +1354,12 @@ function ChapterPicker({
   book,
   chapter,
   count,
-  preferMeiji,
+  linkEdition,
 }: {
   book: ChapterPageData["book"];
   chapter: number;
   count: number;
-  preferMeiji: boolean;
+  linkEdition?: Edition["id"];
 }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -1316,7 +1402,7 @@ function ChapterPicker({
             book={book}
             chapter={chapter}
             count={count}
-            preferMeiji={preferMeiji}
+            linkEdition={linkEdition}
           />
         </Suspense>
       )}
@@ -1327,11 +1413,11 @@ function ChapterPicker({
 function ChapterArrow({
   direction,
   target,
-  preferMeiji,
+  linkEdition,
 }: {
   direction: "previous" | "next";
   target?: ChapterTarget;
-  preferMeiji: boolean;
+  linkEdition?: Edition["id"];
 }) {
   const Icon = direction === "previous" ? CaretLeft : CaretRight;
   const label = target
@@ -1354,7 +1440,7 @@ function ChapterArrow({
 
   return (
     <Link
-      href={chapterHref(target.book, target.chapter, preferMeiji)}
+      href={chapterHref(target.book, target.chapter, linkEdition)}
       aria-label={label}
       title={`${target.book} ${target.chapter} (${direction === "previous" ? "[" : "]"})`}
       className={cn(

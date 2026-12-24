@@ -9,7 +9,12 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SavedWord } from "@/hooks/use-study-library";
-import { type BookName, chapterHref, verseHash } from "@/lib/chapter";
+import {
+  type BookName,
+  chapterHref,
+  type Edition,
+  verseHash,
+} from "@/lib/chapter";
 import { isCardDue, previewIntervals, type SrsRating } from "@/lib/flashcards";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +54,7 @@ export function VocabFlashcards({
   words,
   currentBook,
   currentChapter,
-  preferMeiji,
+  linkEdition,
   onReview,
   onSelectVerse,
   onCloseDialog,
@@ -58,7 +63,7 @@ export function VocabFlashcards({
   words: SavedWord[];
   currentBook: BookName;
   currentChapter: number;
-  preferMeiji: boolean;
+  linkEdition?: Edition["id"];
   onReview: (key: string, rating: SrsRating) => void;
   onSelectVerse: (verse: number) => void;
   onCloseDialog: () => void;
@@ -209,7 +214,7 @@ export function VocabFlashcards({
                 chapterHref(
                   currentWord.book,
                   currentWord.chapter,
-                  preferMeiji,
+                  linkEdition,
                 ) + verseHash(currentWord.verse)
               }
               prefetch={false}

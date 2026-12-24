@@ -131,7 +131,7 @@ export function HomeSearchBar({
       const openInMeiji =
         searchJaEdition === "meiji" && testamentFor(ref.book) === testaments[1];
       router.push(
-        chapterHref(ref.book, ref.chapter, openInMeiji) +
+        chapterHref(ref.book, ref.chapter, openInMeiji ? "meiji" : undefined) +
           verseHash(ref.verse ?? 1),
       );
     },
@@ -142,8 +142,11 @@ export function HomeSearchBar({
     (hit: SearchHit) => {
       setPanelOpen(false);
       router.push(
-        chapterHref(hit.book, hit.chapter, hit.openInMeiji) +
-          verseHash(hit.verse),
+        chapterHref(
+          hit.book,
+          hit.chapter,
+          hit.openInMeiji ? "meiji" : undefined,
+        ) + verseHash(hit.verse),
       );
     },
     [router],
@@ -392,9 +395,7 @@ export function HomeSearchBar({
                           chapterHref(
                             referenceJump.book,
                             referenceJump.chapter,
-                            searchJaEdition === "meiji" &&
-                              testamentFor(referenceJump.book) ===
-                                testaments[1],
+                            searchJaEdition,
                           ) + verseHash(referenceJump.verse ?? 1)
                         }
                         prefetch={false}
@@ -450,7 +451,7 @@ export function HomeSearchBar({
                             chapterHref(
                               hit.book,
                               hit.chapter,
-                              hit.openInMeiji,
+                              hit.openInMeiji ? "meiji" : undefined,
                             ) + verseHash(hit.verse)
                           }
                           prefetch={false}

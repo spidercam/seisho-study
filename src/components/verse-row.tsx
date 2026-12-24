@@ -26,6 +26,7 @@ import {
   type CompactToken,
   type CompactVerse,
   chapterHref,
+  type Edition,
   type Gloss,
   type Translation,
   verseHash,
@@ -57,7 +58,7 @@ type HoveredWord =
 export const VerseRow = memo(function VerseRow({
   book,
   chapterNumber,
-  preferMeiji,
+  linkEdition,
   verse,
   showEnglish,
   translation,
@@ -74,7 +75,7 @@ export const VerseRow = memo(function VerseRow({
 }: {
   book: BookName;
   chapterNumber: number;
-  preferMeiji: boolean;
+  linkEdition?: Edition["id"];
   verse: CompactVerse;
   showEnglish: boolean;
   translation: Translation;
@@ -189,7 +190,7 @@ export const VerseRow = memo(function VerseRow({
     const enText = englishTexts.join(" ");
     const url =
       typeof window !== "undefined"
-        ? `${window.location.origin}${withBasePath(chapterHref(book, chapterNumber, preferMeiji))}${verseHash(verse.n)}`
+        ? `${window.location.origin}${withBasePath(chapterHref(book, chapterNumber, linkEdition))}${verseHash(verse.n)}`
         : "";
 
     const lines = [
@@ -210,7 +211,7 @@ export const VerseRow = memo(function VerseRow({
     book,
     chapterNumber,
     englishTexts,
-    preferMeiji,
+    linkEdition,
     showEnglish,
     translation,
     verse.n,

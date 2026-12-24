@@ -49,3 +49,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /.font-venv/
+
+# Local-only edition previews
+/.dev-data/

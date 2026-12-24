@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   adjacentChapter,
@@ -13,6 +13,26 @@ import {
 // parsing all 66 books (46 MB of JSON) at module import time.
 let verseCountsCache: Record<BookName, number[]> | undefined;
 const bookCache = new Map<BookName, Book>();
+
+let previewBooks:
+  | Record<BookName, Record<number, ChapterPageData["preview"]>>
+  | undefined;
+let previewMtimeMs: number | undefined;
+
+function getPreview(book: BookName, chapter: number) {
+  if (
+    process.env.NODE_ENV !== "development" ||
+    process.env.NEXT_PUBLIC_ENABLE_KOUGO !== "true"
+  )
+    return;
+  const filePath = join(process.cwd(), ".dev-data/kougo.json");
+  const mtimeMs = statSync(filePath).mtimeMs;
+  if (!previewBooks || previewMtimeMs !== mtimeMs) {
+    previewBooks = JSON.parse(readFileSync(filePath, "utf8"));
+    previewMtimeMs = mtimeMs;
+  }
+  return previewBooks?.[book][chapter];
+}
 
 export function getVerseCounts(): Record<BookName, number[]> {
   if (!verseCountsCache) {
@@ -70,6 +90,7 @@ export function getChapterPageData(
     chapterNumber: chapter.number,
     chapterCount: book.chapters.length,
     edition: toCompactEdition(primaryEdition),
+    preview: getPreview(name, chapterNumber),
     hasEditions: chapter.editions.length > 1,
     hasStudyAids,
     kjv: chapter.kjv.map((verse) => verse.text),

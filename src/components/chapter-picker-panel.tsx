@@ -9,7 +9,7 @@ import {
   PopoverContent,
   PopoverTitle,
 } from "@/components/ui/popover";
-import { type BookName, chapterHref } from "@/lib/chapter";
+import { type BookName, chapterHref, type Edition } from "@/lib/chapter";
 
 export function ChapterPickerPanel({
   open,
@@ -18,7 +18,7 @@ export function ChapterPickerPanel({
   book,
   chapter,
   count,
-  preferMeiji,
+  linkEdition,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,7 +26,7 @@ export function ChapterPickerPanel({
   book: BookName;
   chapter: number;
   count: number;
-  preferMeiji: boolean;
+  linkEdition?: Edition["id"];
 }) {
   const current = useRef<HTMLButtonElement>(null);
 
@@ -68,7 +68,7 @@ export function ChapterPickerPanel({
             ) : (
               <Link
                 key={number}
-                href={chapterHref(book, number, preferMeiji)}
+                href={chapterHref(book, number, linkEdition)}
                 prefetch={false}
                 aria-label={`Chapter ${number}`}
                 onNavigate={() => onOpenChange(false)}

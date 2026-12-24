@@ -5,7 +5,12 @@ import type * as React from "react";
 import { lazy, Suspense, useRef, useState, useSyncExternalStore } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { loadVerseCounts } from "@/lib/assets";
-import { type BookName, chapterHref, verseHash } from "@/lib/chapter";
+import {
+  type BookName,
+  chapterHref,
+  type Edition,
+  verseHash,
+} from "@/lib/chapter";
 import { cn } from "@/lib/utils";
 
 export { chapterHref, verseHash };
@@ -68,7 +73,7 @@ export function VerseNavigator({
   chapterNumber,
   chapterCount,
   activeVerseStore,
-  preferMeiji,
+  linkEdition,
   onSelectVerse,
   buttonRef,
 }: {
@@ -76,7 +81,7 @@ export function VerseNavigator({
   chapterNumber: number;
   chapterCount: number;
   activeVerseStore: ActiveVerseStore;
-  preferMeiji: boolean;
+  linkEdition?: Edition["id"];
   onSelectVerse: (verse: number) => void;
   buttonRef?: React.RefObject<HTMLButtonElement | null>;
 }) {
@@ -145,7 +150,7 @@ export function VerseNavigator({
             chapterNumber={chapterNumber}
             chapterCount={chapterCount}
             activeVerse={activeVerse}
-            preferMeiji={preferMeiji}
+            linkEdition={linkEdition}
             onSelectVerse={onSelectVerse}
           />
         </Suspense>

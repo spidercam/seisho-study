@@ -32,6 +32,7 @@ import { loadVerseCounts } from "@/lib/assets";
 import {
   type BookName,
   chapterHref,
+  type Edition,
   normalizeJapaneseSearch,
   parseVerseReference,
   testaments,
@@ -135,7 +136,7 @@ export function StudyLibraryDialog({
   triggerRef,
   currentBook,
   currentChapter,
-  preferMeiji,
+  linkEdition,
   bookmarks,
   savedWords,
   notes,
@@ -158,7 +159,7 @@ export function StudyLibraryDialog({
   triggerRef: React.RefObject<HTMLElement | null>;
   currentBook: BookName;
   currentChapter: number;
-  preferMeiji: boolean;
+  linkEdition?: Edition["id"];
   bookmarks: VerseBookmark[];
   savedWords: SavedWord[];
   notes: VerseNote[];
@@ -438,7 +439,7 @@ export function StudyLibraryDialog({
                                 chapterHref(
                                   item.book,
                                   item.chapter,
-                                  preferMeiji,
+                                  linkEdition,
                                 ) + verseHash(item.verse)
                               }
                               prefetch={false}
@@ -545,7 +546,7 @@ export function StudyLibraryDialog({
                                       chapterHref(
                                         item.book,
                                         item.chapter,
-                                        preferMeiji,
+                                        linkEdition,
                                       ) + verseHash(item.verse)
                                     }
                                     prefetch={false}
@@ -622,7 +623,7 @@ export function StudyLibraryDialog({
                                       chapterHref(
                                         item.book,
                                         item.chapter,
-                                        preferMeiji,
+                                        linkEdition,
                                       ) + verseHash(item.verse)
                                     }
                                     prefetch={false}
@@ -693,7 +694,7 @@ export function StudyLibraryDialog({
                   words={savedWords}
                   currentBook={currentBook}
                   currentChapter={currentChapter}
-                  preferMeiji={preferMeiji}
+                  linkEdition={linkEdition}
                   onReview={onReviewWord}
                   onSelectVerse={onSelectVerse}
                   onCloseDialog={onClose}
@@ -813,7 +814,7 @@ export function StudyLibraryDialog({
                                     chapterHref(
                                       word.book,
                                       word.chapter,
-                                      preferMeiji,
+                                      linkEdition,
                                     ) + verseHash(word.verse)
                                   }
                                   prefetch={false}
@@ -851,7 +852,7 @@ export function StudyLibraryDialog({
                 completedChapters={completedChapters}
                 activePlanId={activePlanId}
                 verseCounts={verseCounts}
-                preferMeiji={preferMeiji}
+                linkEdition={linkEdition}
                 onSelectPlan={onSelectPlan}
                 onToggleChapter={onToggleChapterComplete}
                 onCloseDialog={onClose}
