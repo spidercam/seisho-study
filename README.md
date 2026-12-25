@@ -64,6 +64,8 @@ pnpm dev
 
 Open [localhost:3847](http://localhost:3847/). The development server checks font coverage at startup and reads the committed chapter data. After editing the sources in `data/`, run `pnpm chapter` and then `pnpm fonts` to refresh the generated files.
 
+Local `pnpm dev`, `pnpm dev:lan` and `pnpm build` reuse generated assets when the source data, generators, Node version and generated files still match their saved hashes. Development and production have separate checks. Delete `.next/cache/scripture-*.sha256` to force preparation. CI always runs the generators, and every production build still runs the full Next.js export.
+
 ### Preview 口語訳 (1955) locally
 
 Run `pnpm prepare:kougo` once, add `NEXT_PUBLIC_ENABLE_KOUGO=true` to `.env.local`, then start or restart `pnpm dev`. Open [John 1](http://127.0.0.1:3847/1/?ed=kougo) or [Psalm 23](http://127.0.0.1:3847/psalms/23/?ed=kougo). Select **Kōgo** or press **e** to cycle editions. Remove the flag and restart to disable it.
@@ -84,7 +86,7 @@ pnpm build
 git diff --exit-code -- src/data/
 ```
 
-The build regenerates the chapters, checks font coverage and exports the static Next.js site to `out/`. The final check catches changes to tracked chapter files left by the build. Pushes to `master` run the [Pages workflow](.github/workflows/pages.yml), which sets `NEXT_PUBLIC_BASE_PATH` from GitHub Pages and publishes the export. Local development uses an empty base path.
+The CI build regenerates the chapters, checks font coverage and exports the static Next.js site to `out/`. The final check catches changes to tracked chapter files left by the build. Pushes to `master` run the [Pages workflow](.github/workflows/pages.yml), which sets `NEXT_PUBLIC_BASE_PATH` from GitHub Pages and publishes the export. Local development uses an empty base path.
 
 ## Maintaining the texts
 

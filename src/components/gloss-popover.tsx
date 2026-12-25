@@ -301,14 +301,14 @@ function GlossCard({
             type="button"
             onClick={() => onFindOccurrences(gloss.lemma)}
             aria-label={`Find all occurrences of ${gloss.lemma}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-primary/35 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex min-w-31 items-center justify-center gap-1.5 rounded-md border border-primary/35 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
           >
             <MagnifyingGlass className="size-3" aria-hidden />
             <span>Concordance</span>
           </button>
         )}
         <a
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
+          className="inline-flex min-w-38 items-center justify-end gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
           href={`https://jisho.org/search/${query}`}
           target="_blank"
           rel="noreferrer"
