@@ -72,7 +72,7 @@ export default function RootLayout({
           <SwRegister />
         </ThemeProvider>
         <script
-          type="module"
+          defer
           src="https://static.cloudflareinsights.com/beacon.min.js"
           data-cf-beacon={CF_BEACON}
         />
