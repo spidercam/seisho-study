@@ -15,3 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Focused UI checks
+
+For quick feedback on a UI edit, keep `pnpm dev` running in this checkout on
+port 3847. Run the relevant Playwright case against it, for example
+`node_modules/.bin/playwright test -c playwright.dev.config.ts -g 'both footers'`.
+The first request may compile the route. This mode skips the mixed export and
+Kōgo suite and does not validate production assets, offline behavior or export
+URLs. Use `pnpm build && pnpm test:e2e` for final production verification.
