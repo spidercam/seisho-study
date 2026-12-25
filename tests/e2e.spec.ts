@@ -240,8 +240,8 @@ test.describe("Seisho Study reader E2E", () => {
       "writing-mode",
       "vertical-rl",
     );
-    await expect(page.locator("#v1 .scripture-en")).toBeVisible();
-    await expect(page.locator("#v1 .scripture-en")).toHaveCSS(
+    await expect(page.locator(".book-details .scripture-en")).toBeVisible();
+    await expect(page.locator(".book-details .scripture-en")).toHaveCSS(
       "writing-mode",
       "horizontal-tb",
     );
@@ -252,15 +252,14 @@ test.describe("Seisho Study reader E2E", () => {
   }) => {
     await page.goto("/1/");
     const toggle = page.getByRole("button", { name: /Vertical Japanese/ });
-    const english = page.locator("#v1 .scripture-en");
-    const width = await english.evaluate((el) => el.clientWidth);
+    const english = page.locator(".book-details .scripture-en");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#v1 .gloss-token").first()).toHaveCSS(
       "writing-mode",
       "vertical-rl",
     );
-    await expect(english).toHaveJSProperty("clientWidth", width);
+    await expect(english).toContainText("In the beginning");
     await page.reload();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: /Hide .* parallel/ }).click();
@@ -281,7 +280,7 @@ test.describe("Seisho Study reader E2E", () => {
     );
   });
 
-  test("Book theme and adaptive vertical columns", async ({ page }) => {
+  test("Book theme and continuous vertical columns", async ({ page }) => {
     await page.goto("/1/");
     const vertical = page.getByRole("button", { name: /Vertical Japanese/ });
     await vertical.click();
@@ -294,10 +293,18 @@ test.describe("Seisho Study reader E2E", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/bunko/);
     await expect(vertical).toHaveAttribute("aria-pressed", "true");
-    const height = (n: number) =>
-      page.locator(`#v${n} .scripture`).evaluate((el) => el.clientHeight);
-    await page.evaluate(() => document.fonts.ready);
-    expect(await height(3)).toBeGreaterThan(await height(2));
+
+    const marks = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return ["#v1", "#v2"].map((id) => {
+        const mark = document.querySelector(`${id} .verse-mark`);
+        if (!mark) throw new Error(`Missing verse mark for ${id}`);
+        const r = mark.getBoundingClientRect();
+        return [r.x, r.y];
+      });
+    });
+    expect(marks[1][0]).toBeLessThan(marks[0][0]);
+    expect(marks[1][1]).toBeGreaterThan(marks[0][1]);
     await page.setViewportSize({ width: 320, height: 740 });
     const ja = await page
       .getByRole("group", { name: "Japanese Bible edition" })
@@ -305,8 +312,14 @@ test.describe("Seisho Study reader E2E", () => {
     const en = await page
       .getByRole("group", { name: "English translation" })
       .boundingBox();
-    expect(ja?.y).toEqual(en?.y);
-    expect((await vertical.boundingBox())?.y).toBeGreaterThan(ja?.y ?? 0);
+    const direction = await page
+      .getByRole("group", { name: "Japanese writing direction" })
+      .boundingBox();
+    expect(direction?.y).toEqual(ja?.y);
+    expect(en?.y).toBeGreaterThan(ja?.y ?? 0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
     await page.getByRole("button", { name: "Open reader menu" }).click();
     await page.getByRole("button", { name: "Dark", exact: true }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
@@ -324,7 +337,7 @@ test.describe("Seisho Study reader E2E", () => {
       "writing-mode",
       "vertical-rl",
     );
-    await expect(verse.locator(".scripture-en")).toHaveCSS(
+    await expect(page.locator(".book-details .scripture-en")).toHaveCSS(
       "writing-mode",
       "horizontal-tb",
     );

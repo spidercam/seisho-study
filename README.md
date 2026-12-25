@@ -13,11 +13,17 @@ In the New Testament, use the **Taishō / Meiji** switch above the verses to swi
 
 The passage reference in the header follows the verse as you scroll. Open it to choose a chapter, then select a verse or **Read chapter**. Within a book, use **Chapter … of …** below the bilingual title to jump directly to another chapter, or use the arrows to move one chapter at a time.
 
+### Reading vertically
+
+Select **Vertical Japanese (縦書き)** to read down each column from right to left. Verses flow together within paragraphs. Swipe horizontally, use the side or header page arrows, press `←` / `→` (`PgDn` / `PgUp`), or hold Shift while scrolling to turn pages. Select the page number to jump directly to a page and its verse range; on the final page, follow the header link into the next chapter. The progress line at the top fills from right to left as you turn pages. Page counts adapt to the window and type size.
+
+Tap a verse or its number to follow the English translation below the page. Choose **KJV** or **BSB** beside the verse reference. Use the arrows on the right to step through verses, or open **+** for bookmarks, highlights, and notes. Bookmarked and annotated verses show subtle dots beside their verse numbers on the page. Use **Parallel** or `p` to hide English. Selecting either translation in the footer brings it back. Verse links and the `j` and `k` shortcuts take you to the page containing the verse.
+
 ### Looking up words
 
 Tap an underlined word or name to open an English gloss without moving the surrounding text. Selecting Japanese text still works for copying passages without opening a gloss. The gloss shows the headword, reading, part of speech and a link to Jisho. If the passage uses a different reading, the card shows that reading too. Entries marked 文語の注 are study notes for literary Japanese.
 
-Choose **KJV** (the default) or **BSB** above the verses. Use the **Parallel** button in the header to show or hide English. Choosing either translation also restores hidden English text. The display menu controls text size, [Furifont](https://furifont.antfu.me/) Serif or Sans, furigana and gloss underlines. Hiding the underlines leaves lookups available. Furigana uses modern kana while the base characters retain their original spelling. The browser remembers these display settings and the English translation and visibility. The theme follows the system until you choose light or dark. Use the search button or `/` to search Japanese or English text. Choose KJV or BSB and narrow the search to either testament with **OT** or **NT**.
+In horizontal mode, choose **KJV** (the default) or **BSB** above the verses. Use the **Parallel** button in the header to show or hide English. Choosing either translation also restores hidden English text. The display menu controls text size, [Furifont](https://furifont.antfu.me/) Serif or Sans, furigana and gloss underlines. Hiding the underlines leaves lookups available. Furigana uses modern kana while the base characters retain their original spelling. The browser remembers these display settings and the English translation and visibility. The theme follows the system until you choose light or dark. Use the search button or `/` to search Japanese or English text. Choose KJV or BSB and narrow the search to either testament with **OT** or **NT**.
 
 | Key | Action |
 | --- | --- |

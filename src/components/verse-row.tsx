@@ -12,7 +12,6 @@ import {
   X,
 } from "@phosphor-icons/react/ssr";
 import {
-  type CSSProperties,
   Fragment,
   memo,
   type PointerEvent as ReactPointerEvent,
@@ -21,7 +20,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
+import type { BookView } from "@/components/book-pages";
 import {
   type BookName,
   type CompactToken,
@@ -56,21 +58,13 @@ function plainJapaneseText(tokens: readonly CompactToken[]): string {
 type HoveredWord =
   { side: "ja"; glossKey: string } | { side: "en"; enIdx: number };
 
-// Estimate full-width character advances, including ruby wider than its base.
-// A square-root measure lets longer verses grow in both dimensions.
-function verticalMeasure(tokens: readonly CompactToken[]) {
-  const length = tokens.reduce((sum, token) => {
-    if (typeof token === "string") return sum + token.length;
-    return sum + Math.max(token[0].length, (token[2]?.length ?? 0) * 0.53);
-  }, 0);
-  return Math.ceil(Math.sqrt(length * 2.5));
-}
-
+const noopSubscribe = () => () => {};
 export const VerseRow = memo(function VerseRow({
   book,
   chapterNumber,
   linkEdition,
   verse,
+  bookView,
   known,
   rangeNotes,
   onRange,
@@ -93,6 +87,7 @@ export const VerseRow = memo(function VerseRow({
   chapterNumber: number;
   linkEdition?: Edition["id"];
   verse: CompactVerse;
+  bookView?: BookView;
   editionId: Edition["id"];
   known?: ReadonlySet<string>;
   rangeNotes?: { end: number; text: string }[];
@@ -126,14 +121,20 @@ export const VerseRow = memo(function VerseRow({
   useEffect(() => {
     if (!editorOpen) {
       setDraftNote(noteText ?? "");
+    } else if (bookView) {
+      requestAnimationFrame(() => {
+        noteInput.current
+          ?.closest(".book-note-editor")
+          ?.scrollIntoView({ block: "nearest", behavior: "instant" });
+      });
     }
-  }, [editorOpen, noteText]);
+  }, [editorOpen, noteText, bookView]);
 
   const tokens = useMemo(
     () => (editionId === "kougo" ? verse.t : annotatedTokens(verse.t)),
     [editionId, verse.t],
   );
-  const measure = useMemo(() => verticalMeasure(verse.t), [verse.t]);
+
   const verseEnd = verse.end ?? verse.n;
   const verseLabel = verse.end ? `${verse.n}–${verse.end}` : String(verse.n);
   const reference = `${book} ${chapterNumber}:${verseLabel}`;
@@ -245,145 +246,118 @@ export const VerseRow = memo(function VerseRow({
     verseLabel,
   ]);
 
-  return (
-    <div
-      id={`v${verse.n}`}
-      data-verse-anchor={verse.n}
-      data-verse-end={verse.end}
-      data-selected={selected || undefined}
-      data-highlight={highlightColor}
-      className="verse-row parallel-grid group relative rounded-md"
-      onPointerOver={handlePointerOver}
-      onPointerLeave={handlePointerLeave}
-    >
-      {/* Left column: Japanese Bungo verse */}
-      <div className="ja-cell flex items-start gap-2 py-2.5 pr-2 pl-2.5 transition-[padding] duration-300 sm:gap-2.5 sm:pr-3 sm:pl-3.5 md:gap-3 md:py-3 md:pl-4">
-        <div className="ja-verse-mark shrink-0">
-          <button
-            type="button"
-            onClick={() => onJumpToVerse(verse.n, true)}
-            aria-label={`Verse ${verseLabel}`}
-            className="verse-mark cursor-pointer text-center text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground group-data-[active=true]:font-semibold group-data-[active=true]:text-primary"
-          >
-            {verseLabel}
-          </button>
-          <Menu.Root
-            modal={false}
-            onOpenChange={(open, { event }) => {
-              if (open)
-                setPointerMenu(
-                  (event instanceof MouseEvent && event.detail > 0) ||
-                    (event instanceof PointerEvent && !!event.pointerType),
-                );
-            }}
-          >
-            <Menu.Trigger
-              data-marked={bookmarked || copied || undefined}
-              aria-label={`Verse actions for ${reference}${bookmarked ? ", bookmarked" : ""}`}
-              className="verse-menu-trigger print-hidden inline-flex size-8 items-center justify-center rounded-md text-muted-foreground ring-1 ring-inset ring-transparent transition-[background-color,color,box-shadow,opacity,transform] duration-150 ease-out hover:bg-primary/12 hover:text-primary hover:ring-primary/25 data-popup-open:bg-primary/16 data-popup-open:text-primary data-popup-open:ring-primary/35"
-            >
-              {copied ? (
-                <Check aria-hidden className="size-4 text-primary" />
-              ) : bookmarked ? (
-                <BookmarkSimple
-                  aria-hidden
-                  weight="fill"
-                  className="size-4 text-primary"
-                />
-              ) : (
-                <Plus aria-hidden className="size-4" />
-              )}
-            </Menu.Trigger>
-            <span className="sr-only" role="status">
-              {copied ? `Copied ${reference}` : ""}
-            </span>
-            <Menu.Portal>
-              <Menu.Positioner
-                side="bottom"
-                align="start"
-                sideOffset={4}
-                collisionPadding={8}
-                className="z-50"
-              >
-                <Menu.Popup
-                  data-pointer={pointerMenu || undefined}
-                  aria-label={`Verse actions for ${reference}`}
-                  finalFocus={() => {
-                    if (!focusNote.current) return true;
-                    focusNote.current = false;
-                    return noteInput.current ?? true;
-                  }}
-                  className="verse-menu max-h-[var(--available-height)] w-56 max-w-[var(--available-width)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none"
-                >
-                  <div
-                    aria-hidden
-                    className="px-3 py-1.5 text-xs font-medium text-muted-foreground tabular-nums"
-                  >
-                    {reference}
-                  </div>
-                  {onToggleBookmark && (
-                    <Menu.Item
-                      onClick={() =>
-                        onToggleBookmark(
-                          verse.n,
-                          plainJapaneseText(verse.t).slice(0, 48),
-                        )
-                      }
-                    >
-                      <BookmarkSimple
-                        weight={bookmarked ? "fill" : "regular"}
-                        className={cn("size-4", bookmarked && "text-primary")}
-                        aria-hidden
-                      />
-                      {bookmarked ? "Remove bookmark" : "Bookmark"}
-                    </Menu.Item>
-                  )}
-                  {(onSaveNote || onSetHighlight) && (
-                    <Menu.Item
-                      onClick={() => {
-                        focusNote.current = true;
-                        setEditorOpen(true);
-                      }}
-                    >
-                      <Highlighter className="size-4" aria-hidden />
-                      {editorOpen || noteText || highlightColor
-                        ? "Edit note or highlight"
-                        : "Add note or highlight"}
-                    </Menu.Item>
-                  )}
-                  <Menu.Item onClick={() => onRange(verse.n)}>
-                    <Plus className="size-4" aria-hidden />
-                    Select passage
-                  </Menu.Item>
-                  <Menu.Item onClick={handleCopy}>
-                    <Copy className="size-4" aria-hidden />
-                    Copy verse and link
-                  </Menu.Item>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        </div>
-        <p
-          lang="ja"
-          className="scripture min-w-0 flex-1"
-          style={{ "--verse-measure": measure } as CSSProperties}
+  const isCurrent = () => {
+    const n = bookView?.store.get();
+    return n !== undefined && n >= verse.n && n <= verseEnd;
+  };
+  const active = useSyncExternalStore(
+    bookView?.store.subscribe ?? noopSubscribe,
+    isCurrent,
+    () => false,
+  );
+  const menu = (
+    <>
+      <Menu.Root
+        modal={false}
+        onOpenChange={(open, { event }) => {
+          if (open)
+            setPointerMenu(
+              (event instanceof MouseEvent && event.detail > 0) ||
+                (event instanceof PointerEvent && !!event.pointerType),
+            );
+        }}
+      >
+        <Menu.Trigger
+          data-marked={bookmarked || copied || undefined}
+          aria-label={`Verse actions for ${reference}${bookmarked ? ", bookmarked" : ""}`}
+          className="verse-menu-trigger print-hidden inline-flex size-8 items-center justify-center rounded-md text-muted-foreground ring-1 ring-inset ring-transparent transition-[background-color,color,box-shadow,opacity,transform] duration-150 ease-out hover:bg-primary/12 hover:text-primary hover:ring-primary/25 data-popup-open:bg-primary/16 data-popup-open:text-primary data-popup-open:ring-primary/35"
         >
-          {tokens.map((token, tokenIndex) => (
-            <CompactTokenView
-              key={tokenIndex}
-              token={token}
-              known={known}
-              aligned={
-                typeof token !== "string" &&
-                Boolean(highlightedJaKeys?.has(token[1]))
-              }
+          {copied ? (
+            <Check aria-hidden className="size-4 text-primary" />
+          ) : bookmarked ? (
+            <BookmarkSimple
+              aria-hidden
+              weight="fill"
+              className="size-4 text-primary"
             />
-          ))}
-        </p>
-      </div>
-
-      {/* Right column: English verse */}
+          ) : (
+            <Plus aria-hidden className="size-4" />
+          )}
+        </Menu.Trigger>
+        <span className="sr-only" role="status">
+          {copied ? `Copied ${reference}` : ""}
+        </span>
+        <Menu.Portal>
+          <Menu.Positioner
+            side="bottom"
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
+            className="z-50"
+          >
+            <Menu.Popup
+              data-pointer={pointerMenu || undefined}
+              aria-label={`Verse actions for ${reference}`}
+              finalFocus={() => {
+                if (!focusNote.current) return true;
+                focusNote.current = false;
+                return noteInput.current ?? true;
+              }}
+              className="verse-menu max-h-[var(--available-height)] w-56 max-w-[var(--available-width)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none"
+            >
+              <div
+                aria-hidden
+                className="px-3 py-1.5 text-xs font-medium text-muted-foreground tabular-nums"
+              >
+                {reference}
+              </div>
+              {onToggleBookmark && (
+                <Menu.Item
+                  onClick={() =>
+                    onToggleBookmark(
+                      verse.n,
+                      plainJapaneseText(verse.t).slice(0, 48),
+                    )
+                  }
+                >
+                  <BookmarkSimple
+                    weight={bookmarked ? "fill" : "regular"}
+                    className={cn("size-4", bookmarked && "text-primary")}
+                    aria-hidden
+                  />
+                  {bookmarked ? "Remove bookmark" : "Bookmark"}
+                </Menu.Item>
+              )}
+              {(onSaveNote || onSetHighlight) && (
+                <Menu.Item
+                  onClick={() => {
+                    focusNote.current = true;
+                    setEditorOpen(true);
+                  }}
+                >
+                  <Highlighter className="size-4" aria-hidden />
+                  {editorOpen || noteText || highlightColor
+                    ? "Edit note or highlight"
+                    : "Add note or highlight"}
+                </Menu.Item>
+              )}
+              <Menu.Item onClick={() => onRange(verse.n)}>
+                <Plus className="size-4" aria-hidden />
+                Select passage
+              </Menu.Item>
+              <Menu.Item onClick={handleCopy}>
+                <Copy className="size-4" aria-hidden />
+                Copy verse and link
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    </>
+  );
+  const details = (
+    <>
+      {/* English and study notes */}
       <div
         lang="en"
         className="english-cell"
@@ -441,7 +415,6 @@ export const VerseRow = memo(function VerseRow({
           </div>
         </div>
       </div>
-
       {rangeNotes?.map((n) => (
         <button
           key={n.end}
@@ -470,10 +443,9 @@ export const VerseRow = memo(function VerseRow({
           </button>
         </div>
       )}
-
       {/* Inline personal note & highlight editor */}
       {editorOpen && (
-        <div className="print-hidden col-span-full px-3 pb-3 pl-9 sm:px-4 sm:pl-12">
+        <div className="book-note-editor print-hidden col-span-full px-3 pb-3 pl-9 sm:px-4 sm:pl-12">
           <div className="space-y-2.5 rounded-xl border border-border bg-card/95 p-3 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
@@ -600,9 +572,161 @@ export const VerseRow = memo(function VerseRow({
           </div>
         </div>
       )}
+    </>
+  );
+  const mark = (
+    <span className="ja-verse-mark shrink-0">
+      <button
+        type="button"
+        onClick={() => onJumpToVerse(verse.n, true)}
+        aria-label={`Verse ${verseLabel}`}
+        className="verse-mark cursor-pointer text-center text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground group-data-[active=true]:font-semibold group-data-[active=true]:text-primary"
+      >
+        {verseLabel}
+      </button>
+      {!bookView
+        ? menu
+        : active && bookView.actions
+          ? createPortal(menu, bookView.actions)
+          : null}
+    </span>
+  );
+  const renderToken = (token: CompactToken, index: number) => (
+    <CompactTokenView
+      key={index}
+      token={token}
+      known={known}
+      aligned={
+        typeof token !== "string" && Boolean(highlightedJaKeys?.has(token[1]))
+      }
+    />
+  );
+  const renderBookUnit = (unit: BookUnit, index: number) => {
+    if (typeof unit === "string") return unit;
+    if (!unit.prefix && !unit.suffix) return renderToken(unit.token, index);
+    return (
+      <span key={index} className="book-kinsoku">
+        {unit.prefix}
+        {renderToken(unit.token, index)}
+        {unit.suffix}
+      </span>
+    );
+  };
+  const [lead, body] = bookView
+    ? splitVerseLead(groupKinsoku(tokens))
+    : [[], []];
+  const hasNote = Boolean(noteText || rangeNotes?.length);
+  return (
+    <div
+      id={`v${verse.n}`}
+      data-verse-anchor={verse.n}
+      data-verse-end={verse.end}
+      data-selected={selected || undefined}
+      data-highlight={highlightColor}
+      data-bookmarked={bookmarked || undefined}
+      data-noted={hasNote || undefined}
+      className="verse-row parallel-grid group relative rounded-md"
+      onPointerOver={handlePointerOver}
+      onPointerLeave={handlePointerLeave}
+    >
+      {/* Left column: Japanese Bungo verse */}
+      <div className="ja-cell flex items-start gap-2 py-2.5 pr-2 pl-2.5 transition-[padding] duration-300 sm:gap-2.5 sm:pr-3 sm:pl-3.5 md:gap-3 md:py-3 md:pl-4">
+        {!bookView && mark}
+        <p lang="ja" className="scripture min-w-0 flex-1">
+          {bookView ? (
+            <>
+              <span className="book-lead">
+                {mark}
+                {lead.map(renderBookUnit)}
+              </span>
+              {body.map(renderBookUnit)}
+            </>
+          ) : (
+            tokens.map(renderToken)
+          )}
+        </p>
+      </div>
+
+      {!bookView
+        ? details
+        : active && bookView.details
+          ? createPortal(details, bookView.details)
+          : null}
     </div>
   );
 });
+
+type BookUnit =
+  | string
+  | {
+      prefix?: string;
+      token: Exclude<CompactToken, string>;
+      suffix?: string;
+    };
+
+// Prevent kinsoku violations (orphaned periods/closing marks at column starts
+// or opening quotes at column ends) across inline gloss-token <button> edges.
+const TRAILING_KINSOKU =
+  /^[、。，．・：；？！）」』】〉》〕］｝ー々ゝゞぁぃぅぇぉゃゅょっァィゥェォャュョッ]+/;
+const OPENING_KINSOKU = /[「『（【〈《〔［｛]+$/;
+
+function groupKinsoku(tokens: CompactToken[]): BookUnit[] {
+  const units: BookUnit[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (typeof token === "string") {
+      let str = token;
+      const prev = units[units.length - 1];
+      if (prev && typeof prev !== "string") {
+        const trailing = str.match(TRAILING_KINSOKU)?.[0];
+        if (trailing) {
+          prev.suffix = (prev.suffix ?? "") + trailing;
+          str = str.slice(trailing.length);
+        }
+      }
+      if (str) units.push(str);
+    } else {
+      let prefix: string | undefined;
+      const prev = units[units.length - 1];
+      if (typeof prev === "string") {
+        const opening = prev.match(OPENING_KINSOKU)?.[0];
+        if (opening) {
+          prefix = opening;
+          const trimmed = prev.slice(0, prev.length - opening.length);
+          if (trimmed) units[units.length - 1] = trimmed;
+          else units.pop();
+        }
+      }
+      units.push({ prefix, token });
+    }
+  }
+  return units;
+}
+
+// Keep the small verse number with the first Japanese word. Plain text
+// can span an entire sentence, so take just its opening characters.
+function splitVerseLead(units: BookUnit[]): [BookUnit[], BookUnit[]] {
+  const lead: BookUnit[] = [];
+  for (let i = 0; i < units.length; i++) {
+    const unit = units[i];
+    if (typeof unit !== "string") {
+      lead.push(unit);
+      return [lead, units.slice(i + 1)];
+    }
+    const opening = unit.match(
+      /^[「『（【]*[^「『（【][、。々」』）ぁぃぅぇぉゃゅょっァィゥェォャュョッー\p{M}]*/u,
+    )?.[0];
+    if (opening) {
+      lead.push(opening);
+      const body = units.slice(i + 1);
+      if (opening.length < unit.length)
+        body.unshift(unit.slice(opening.length));
+      return [lead, body];
+    }
+    lead.push(unit);
+  }
+  return [lead, []];
+}
 
 function CompactTokenView({
   token,

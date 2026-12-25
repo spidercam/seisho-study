@@ -11,6 +11,13 @@ import type { ActiveVerseStore } from "@/components/verse-navigator";
 import { type BookName, type Edition, verseHash } from "@/lib/chapter";
 
 export function nearestVerse(): number | undefined {
+  if (document.querySelector(".book-sheet"))
+    return (
+      Number(
+        document.querySelector<HTMLElement>("[data-verse-anchor][data-active]")
+          ?.dataset.verseAnchor,
+      ) || undefined
+    );
   if (window.scrollY <= 100) return undefined;
   const anchors = [
     ...document.querySelectorAll<HTMLElement>("[data-verse-anchor]"),
@@ -41,9 +48,35 @@ export function findVerseAnchor(verse: number): HTMLElement | null {
   return null;
 }
 
+// Keep the page controls and English in view together. Never move the
+// outer document during a swipe or while the reader is selecting text.
+export function alignBookSheet(article: Element) {
+  const sheet = article.closest(".book-sheet");
+  if (!sheet) return;
+  const bounds = sheet.getBoundingClientRect();
+  if (bounds.top < 56 || bounds.bottom > window.innerHeight) {
+    sheet.scrollIntoView({ block: "start", behavior: "instant" });
+  }
+}
+
+function revealBookVerse(verse: number) {
+  const row = findVerseAnchor(verse);
+  const article = row?.closest<HTMLElement>(".book-sheet .scripture-article");
+  const mark = row?.querySelector(".verse-mark");
+  if (!article || !mark || !article.clientWidth) return false;
+  const offset =
+    article.getBoundingClientRect().right -
+    mark.getBoundingClientRect().right -
+    article.scrollLeft;
+  article.scrollLeft =
+    -Math.floor((offset + 1) / article.clientWidth) * article.clientWidth;
+  alignBookSheet(article);
+  return true;
+}
 export function restoreVerseInstant(verse: number | undefined) {
-  if (!verse) return;
-  findVerseAnchor(verse)?.scrollIntoView({
+  if (!verse || revealBookVerse(verse)) return;
+  const target = findVerseAnchor(verse);
+  target?.scrollIntoView({
     block: "start",
     behavior: "instant",
   });
@@ -68,7 +101,7 @@ export function useActiveVerse({
   const verseListenersRef = useRef(new Set<() => void>());
 
   // Imperative active-verse store: updates DOM [data-active] + VerseNavigator
-  // badge directly so scrolling causes ZERO re-renders of Reader or VerseRow.
+  // badge directly. The book footer subscribes to the selected verse.
   const setActiveVerseImperative = useCallback((nextVerse: number) => {
     if (activeVerseRef.current !== nextVerse) {
       activeVerseRef.current = nextVerse;
@@ -106,12 +139,14 @@ export function useActiveVerse({
   const jumpToVerse = useCallback(
     (verseNumber: number, updateHash = false) => {
       const clamped = Math.max(1, Math.min(totalVerses, verseNumber));
-      if (clamped === 1) {
-        window.scrollTo({ top: 0, behavior: "auto" });
-      } else {
-        const target = findVerseAnchor(clamped);
-        if (!target) return;
-        target.scrollIntoView({ block: "start", behavior: "auto" });
+      if (!revealBookVerse(clamped)) {
+        if (clamped === 1) {
+          window.scrollTo({ top: 0, behavior: "auto" });
+        } else {
+          const target = findVerseAnchor(clamped);
+          if (!target) return;
+          target.scrollIntoView({ block: "start", behavior: "auto" });
+        }
       }
       setActiveVerseImperative(clamped);
       jumpLockUntil.current = performance.now() + 550;
@@ -151,7 +186,11 @@ export function useActiveVerse({
             visibleVerses.delete(el);
           }
         }
-        if (performance.now() < jumpLockUntil.current) return;
+        if (
+          document.documentElement.dataset.vertical === "true" ||
+          performance.now() < jumpLockUntil.current
+        )
+          return;
         if (window.scrollY <= 48) {
           setActiveVerseImperative(1);
           return;
@@ -189,6 +228,7 @@ export function useActiveVerse({
     let rafId = 0;
     const updateProgress = () => {
       rafId = 0;
+      if (document.documentElement.dataset.vertical === "true") return;
       const y = window.scrollY;
       const progress = Math.min(1, Math.max(0, y / maxScroll));
       if (progressBarRef.current) {

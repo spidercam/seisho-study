@@ -38,6 +38,7 @@ export function GlossPopover({
   loading,
   error,
   fontFace,
+  verticalMode,
   isSaved,
   known,
   onKnown,
@@ -51,6 +52,7 @@ export function GlossPopover({
   loading: boolean;
   error: boolean;
   fontFace: ScriptureFace;
+  verticalMode?: boolean;
   isSaved?: boolean;
   known?: boolean;
   onKnown?: () => void;
@@ -102,8 +104,15 @@ export function GlossPopover({
           closeType === "keyboard" ? lastAnchorRef.current : false
         }
         className="max-h-[min(70dvh,var(--available-height))] w-[min(23rem,calc(100vw-1.5rem))] gap-3.5 overflow-y-auto p-4 shadow-lg"
+        side={
+          verticalMode &&
+          typeof window !== "undefined" &&
+          window.innerWidth >= 640
+            ? "left"
+            : "bottom"
+        }
         align="start"
-        sideOffset={8}
+        sideOffset={verticalMode ? 12 : 8}
       >
         {gloss ? (
           <GlossCard

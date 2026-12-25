@@ -25,6 +25,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
+import { BookPages, BookVerseControls } from "@/components/book-pages";
 import { FontSettings } from "@/components/font-size";
 import type { ActiveGloss } from "@/components/gloss-popover";
 import { PassageTools } from "@/components/passage-tools";
@@ -34,6 +36,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { BookLabel, VerseNavigator } from "@/components/verse-navigator";
 import { VerseRow } from "@/components/verse-row";
 import {
+  alignBookSheet,
   findVerseAnchor,
   nearestVerse,
   restoreVerseInstant,
@@ -376,6 +379,30 @@ export function Reader({ data }: { data: ChapterPageData }) {
     onClearGloss: clearGloss,
   });
 
+  const articleRef = useRef<HTMLElement>(null);
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  const [details, setDetails] = useState<HTMLDivElement | null>(null);
+  // Print the usual parallel rows without maintaining a second set of
+  // hidden translations inside the paginated Japanese text.
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!verticalMode) return;
+    const start = () => flushSync(() => setPrinting(true));
+    const end = () => setPrinting(false);
+    window.addEventListener("beforeprint", start);
+    window.addEventListener("afterprint", end);
+    return () => {
+      window.removeEventListener("beforeprint", start);
+      window.removeEventListener("afterprint", end);
+    };
+  }, [verticalMode]);
+  const bookView = useMemo(
+    () =>
+      verticalMode && !printing
+        ? { store: activeVerseStore, actions, details }
+        : undefined,
+    [verticalMode, printing, activeVerseStore, actions, details],
+  );
   useReadingHistory({
     book,
     chapterNumber,
@@ -485,10 +512,26 @@ export function Reader({ data }: { data: ChapterPageData }) {
   ]);
 
   // Preserve reading position across typography/edition/layout changes
+  const toggleBook = () => {
+    toggleVerticalMode();
+    // A deliberate switch into vertical mode should bring the translation
+    // into view too. Do not scroll past the chapter heading on initial load.
+    if (!verticalMode) pendingVerseRef.current ??= activeVerseRef.current;
+  };
+  const previousVertical = useRef(verticalMode);
   useLayoutEffect(() => {
+    const leavingBook = previousVertical.current && !verticalMode;
+    previousVertical.current = verticalMode;
     const verse = pendingVerseRef.current;
     if (!verse) return;
     pendingVerseRef.current = undefined;
+    // Inline columns leave stale intrinsic sizes when the rows become a
+    // grid again. Lay them out once before restoring the scroll position.
+    const article = articleRef.current;
+    if (leavingBook && article) {
+      article.setAttribute("data-reflow", "");
+      requestAnimationFrame(() => article.removeAttribute("data-reflow"));
+    }
     restoreVerseInstant(verse);
   }, [
     unknownOnly,
@@ -806,6 +849,77 @@ export function Reader({ data }: { data: ChapterPageData }) {
 
   const parallelLabel = translations[translation];
 
+  const translationSelector = (
+    <div
+      className={cn(selectorClass, "shrink-0")}
+      role="group"
+      aria-label="English translation"
+    >
+      {(Object.keys(translations) as Translation[]).map((id) => (
+        <button
+          key={id}
+          type="button"
+          className={cn(
+            optionClass,
+            verticalMode && "min-h-8 min-w-10 px-2 text-xs sm:px-2",
+          )}
+          aria-pressed={showEnglish && translation === id}
+          title={translations[id]}
+          onPointerEnter={id === "BSB" ? ensureBsb : undefined}
+          onClick={() => handleSelectTranslation(id)}
+        >
+          {id}
+        </button>
+      ))}
+    </div>
+  );
+  const translationStatus =
+    showEnglish &&
+    (bsbError && translation === "BSB" ? (
+      <button
+        type="button"
+        onClick={ensureBsb}
+        className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-destructive hover:underline"
+      >
+        <ArrowClockwise aria-hidden className="size-3 shrink-0" />
+        BSB unavailable (showing KJV) — Retry
+      </button>
+    ) : bsbLoading && translation === "BSB" && !bsbChapter ? (
+      <span role="status" className="text-xs text-muted-foreground">
+        Loading BSB…
+      </span>
+    ) : (
+      !verticalMode && (
+        <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline">
+          {translations[translation]}
+        </span>
+      )
+    ));
+
+  const chapterPickerNav = (
+    <nav
+      aria-label="Choose a chapter"
+      className={cn(
+        "reader-chapter-picker print-hidden flex items-center justify-center gap-2 sm:gap-3",
+        !verticalMode && "mt-3 sm:mt-4",
+      )}
+    >
+      <ChapterArrow
+        direction="previous"
+        target={previous}
+        linkEdition={linkEdition}
+      />
+      <ChapterPicker
+        book={book}
+        chapter={chapterNumber}
+        count={chapterCount}
+        linkEdition={linkEdition}
+        compact={verticalMode}
+      />
+      <ChapterArrow direction="next" target={next} linkEdition={linkEdition} />
+    </nav>
+  );
+
   return (
     <div className="min-h-screen">
       <a
@@ -918,7 +1032,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 showGlossHints={showGlossHints}
                 onToggleGlossHints={toggleGlossHints}
                 verticalMode={verticalMode}
-                onToggleVerticalMode={toggleVerticalMode}
+                onToggleVerticalMode={toggleBook}
               />
 
               <ThemeToggle />
@@ -953,7 +1067,10 @@ export function Reader({ data }: { data: ChapterPageData }) {
         <div className="h-[2px] w-full bg-transparent" aria-hidden>
           <div
             ref={progressBarRef}
-            className="h-full w-full origin-left bg-primary/70 will-change-transform"
+            className={cn(
+              "reader-progress h-full w-full bg-primary/70 will-change-transform",
+              verticalMode ? "origin-right" : "origin-left",
+            )}
             style={{ transform: "scaleX(0)" }}
           />
         </div>
@@ -965,11 +1082,11 @@ export function Reader({ data }: { data: ChapterPageData }) {
           data-animate={animationsReady ? "true" : "false"}
           className="reader-main mx-auto px-3 pt-5 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-24"
         >
-          <section className="text-center">
-            <p className="mb-2 text-xs font-medium tracking-widest text-muted-foreground uppercase sm:mb-3">
+          <section className="reader-chapter-header text-center">
+            <p className="reader-testament mb-2 text-xs font-medium tracking-widest text-muted-foreground uppercase sm:mb-3">
               {testamentFor(book).name}
             </p>
-            <h1 className="flex flex-col items-center gap-2 sm:gap-3">
+            <h1 className="reader-chapter-title flex flex-col items-center gap-2 sm:gap-3">
               <span
                 lang="ja"
                 className="scripture-heading flex items-center gap-3 text-base tracking-[0.1em] text-muted-foreground sm:text-lg"
@@ -982,43 +1099,30 @@ export function Reader({ data }: { data: ChapterPageData }) {
               <span className="sr-only">Chapter {chapterNumber}</span>
             </h1>
 
-            <nav
-              aria-label="Choose a chapter"
-              className="print-hidden mt-3 flex items-center justify-center gap-2 sm:mt-4 sm:gap-3"
-            >
-              <ChapterArrow
-                direction="previous"
-                target={previous}
-                linkEdition={linkEdition}
-              />
-              <ChapterPicker
-                book={book}
-                chapter={chapterNumber}
-                count={chapterCount}
-                linkEdition={linkEdition}
-              />
-              <ChapterArrow
-                direction="next"
-                target={next}
-                linkEdition={linkEdition}
-              />
-            </nav>
+            {!verticalMode && chapterPickerNav}
             {data.hasStudyAids && (
               <p
                 aria-hidden={!hasStudyAids || undefined}
                 className={cn(
-                  "print-hidden mt-3 text-xs leading-relaxed text-balance text-muted-foreground",
+                  "reader-study-hint print-hidden mt-3 text-xs leading-relaxed text-balance text-muted-foreground",
                   !hasStudyAids && "pointer-events-none invisible select-none",
                 )}
               >
-                Tap a kanji for its English gloss
+                {verticalMode
+                  ? "Tap a verse to follow it below · Tap a word for its gloss"
+                  : "Tap a kanji for its English gloss"}
               </p>
             )}
           </section>
 
           <div className="mt-4">
             <div className="reader-controls-bar flex max-[480px]:grid max-[480px]:grid-cols-[auto_auto] flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-              <div className="flex min-w-0 flex-wrap items-center gap-2 max-[480px]:contents md:pl-9">
+              <div
+                className={cn(
+                  "reader-ja-controls flex min-w-0 flex-wrap items-center gap-2",
+                  verticalMode ? "min-w-0" : "max-[480px]:contents md:pl-9",
+                )}
+              >
                 {hasEditions ? (
                   <div
                     className={cn(selectorClass, "shrink-0")}
@@ -1048,44 +1152,46 @@ export function Reader({ data }: { data: ChapterPageData }) {
                     {currentEditionMeta?.shortTitle} {edition.year}
                   </span>
                 )}
-                <div
-                  role="group"
-                  aria-label="Japanese writing direction"
-                  className={cn(
-                    selectorClass,
-                    "print-hidden shrink-0 max-[480px]:col-span-full max-[480px]:row-start-2 max-[480px]:justify-self-center",
-                  )}
-                >
-                  {[false, true].map((vertical) => (
-                    <button
-                      key={String(vertical)}
-                      type="button"
-                      aria-label={
-                        vertical
-                          ? "Vertical Japanese (縦書き)"
-                          : "Horizontal Japanese (横書き)"
-                      }
-                      aria-pressed={verticalMode === vertical}
-                      title={
-                        vertical
-                          ? "Read Japanese vertically"
-                          : "Read Japanese horizontally"
-                      }
-                      onClick={() => {
-                        if (verticalMode !== vertical) toggleVerticalMode();
-                      }}
-                      className={cn(
-                        optionClass,
-                        "inline-flex w-10 items-center justify-center px-0 sm:px-0",
-                      )}
-                    >
-                      <TextAlignLeft
-                        aria-hidden
-                        className={cn("size-5", vertical && "rotate-90")}
-                      />
-                    </button>
-                  ))}
-                </div>
+                {!verticalMode && (
+                  <div
+                    role="group"
+                    aria-label="Japanese writing direction"
+                    className={cn(
+                      selectorClass,
+                      "print-hidden shrink-0 max-[480px]:col-span-full max-[480px]:row-start-2 max-[480px]:justify-self-center",
+                    )}
+                  >
+                    {[false, true].map((vertical) => (
+                      <button
+                        key={String(vertical)}
+                        type="button"
+                        aria-label={
+                          vertical
+                            ? "Vertical Japanese (縦書き)"
+                            : "Horizontal Japanese (横書き)"
+                        }
+                        aria-pressed={verticalMode === vertical}
+                        title={
+                          vertical
+                            ? "Read Japanese vertically"
+                            : "Read Japanese horizontally"
+                        }
+                        onClick={() => {
+                          if (verticalMode !== vertical) toggleBook();
+                        }}
+                        className={cn(
+                          optionClass,
+                          "inline-flex w-10 items-center justify-center px-0 sm:px-0",
+                        )}
+                      >
+                        <TextAlignLeft
+                          aria-hidden
+                          className={cn("size-5", vertical && "rotate-90")}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {editionError && editionId === "meiji" ? (
                   <button
                     type="button"
@@ -1110,44 +1216,55 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 )}
               </div>
 
-              <div className="reader-en-controls flex min-w-0 items-center gap-3">
+              {verticalMode && chapterPickerNav}
+
+              {verticalMode && (
                 <div
-                  className={cn(selectorClass, "shrink-0")}
                   role="group"
-                  aria-label="English translation"
+                  aria-label="Japanese writing direction"
+                  className={cn(
+                    selectorClass,
+                    "reader-direction-controls print-hidden shrink-0",
+                  )}
                 >
-                  {(Object.keys(translations) as Translation[]).map((id) => (
+                  {[false, true].map((vertical) => (
                     <button
-                      key={id}
+                      key={String(vertical)}
                       type="button"
-                      className={optionClass}
-                      aria-pressed={showEnglish && translation === id}
-                      title={translations[id]}
-                      onPointerEnter={id === "BSB" ? ensureBsb : undefined}
-                      onClick={() => handleSelectTranslation(id)}
+                      aria-label={
+                        vertical
+                          ? "Vertical Japanese (縦書き)"
+                          : "Horizontal Japanese (横書き)"
+                      }
+                      aria-pressed={verticalMode === vertical}
+                      title={
+                        vertical
+                          ? "Read Japanese vertically"
+                          : "Read Japanese horizontally"
+                      }
+                      onClick={() => {
+                        if (verticalMode !== vertical) toggleBook();
+                      }}
+                      className={cn(
+                        optionClass,
+                        "inline-flex w-10 items-center justify-center px-0 sm:px-0",
+                      )}
                     >
-                      {id}
+                      <TextAlignLeft
+                        aria-hidden
+                        className={cn("size-5", vertical && "rotate-90")}
+                      />
                     </button>
                   ))}
                 </div>
-                {showEnglish &&
-                  (bsbError && translation === "BSB" ? (
-                    <button
-                      type="button"
-                      onClick={ensureBsb}
-                      className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-destructive hover:underline"
-                    >
-                      <ArrowClockwise aria-hidden className="size-3 shrink-0" />
-                      BSB unavailable (showing KJV) — Retry
-                    </button>
-                  ) : (
-                    <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline">
-                      {bsbLoading && translation === "BSB" && !bsbChapter
-                        ? "Loading BSB…"
-                        : translations[translation]}
-                    </span>
-                  ))}
-              </div>
+              )}
+
+              {!verticalMode && (
+                <div className="reader-en-controls flex min-w-0 items-center gap-3">
+                  {translationSelector}
+                  {translationStatus}
+                </div>
+              )}
             </div>
 
             {process.env.NODE_ENV === "development" &&
@@ -1217,73 +1334,142 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 }}
               />
             )}
-            {/* Verse-by-Verse Reader (delegated gloss clicks, continuous DOM) */}
-            {/* biome-ignore lint/a11y/useKeyWithClickEvents: delegates clicks from focusable child <button class="gloss-token"> elements */}
-            <article
-              className={cn(
-                "scripture-article mt-2 sm:mt-3",
-                !hasFurigana && "edition-no-furigana",
+            <div className={verticalMode ? "book-sheet" : undefined}>
+              {(() => {
+                const articleElement = (
+                  /* Verse-by-Verse Reader (delegated gloss clicks, continuous DOM) */
+                  /* biome-ignore lint/a11y/useKeyWithClickEvents: delegates clicks from focusable child <button class="gloss-token"> elements */
+                  <article
+                    ref={articleRef}
+                    onClickCapture={
+                      verticalMode
+                        ? (event) => {
+                            const row = (
+                              event.target as Element
+                            ).closest<HTMLElement>("[data-verse-anchor]");
+                            if (row && window.getSelection()?.isCollapsed) {
+                              alignBookSheet(event.currentTarget);
+                              setActiveVerseImperative(
+                                Number(row.dataset.verseAnchor),
+                              );
+                            }
+                          }
+                        : undefined
+                    }
+                    className={cn(
+                      "scripture-article mt-2 sm:mt-3",
+                      !hasFurigana && "edition-no-furigana",
+                    )}
+                    onPointerEnter={() => {
+                      if (!isPreviewEdition && !glosses && !glossLoading)
+                        ensureGlosses();
+                    }}
+                    onPointerDown={() => {
+                      if (!isPreviewEdition && !glosses && !glossLoading)
+                        ensureGlosses();
+                    }}
+                    onClick={handleArticleClick}
+                  >
+                    <div className="book-flow" lang="ja">
+                      {edition.paragraphs.map((paragraph, paragraphIndex) => (
+                        <section
+                          key={`${edition.id}-p-${paragraphIndex}`}
+                          className={cn(paragraphIndex > 0 && "mt-3 sm:mt-4")}
+                        >
+                          <div className="space-y-1">
+                            {paragraph.map((verse) => (
+                              <VerseRow
+                                key={verse.n}
+                                book={book}
+                                chapterNumber={chapterNumber}
+                                linkEdition={linkEdition}
+                                bookView={bookView}
+                                verse={verse}
+                                editionId={edition.id}
+                                known={unknownOnly ? known : undefined}
+                                rangeNotes={rangeNotes.get(verse.n)}
+                                onRange={startRange}
+                                selected={
+                                  !!selectedRange &&
+                                  verse.n >= selectedRange.start &&
+                                  verse.n <= selectedRange.end
+                                }
+                                showEnglish={showEnglish}
+                                translation={translation}
+                                english={english}
+                                glosses={hasStudyAids ? activeGlosses : null}
+                                activeGlossKey={
+                                  activeGloss?.verse === verse.n
+                                    ? activeGloss.glossKey
+                                    : undefined
+                                }
+                                bookmarked={chapterBookmarkSet.has(verse.n)}
+                                highlightColor={chapterHighlightMap.get(
+                                  verse.n,
+                                )}
+                                noteText={chapterNoteMap.get(verse.n)}
+                                onToggleBookmark={handleToggleBookmark}
+                                onSaveNote={handleSaveNote}
+                                onSetHighlight={handleSetHighlight}
+                                onJumpToVerse={jumpToVerse}
+                              />
+                            ))}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  </article>
+                );
+
+                return verticalMode ? (
+                  <BookPages
+                    article={articleRef}
+                    progress={progressBarRef}
+                    store={activeVerseStore}
+                    select={setActiveVerseImperative}
+                    clearGloss={clearGloss}
+                    title={edition.book}
+                    chapter={chapterNumber}
+                    edition={edition.id}
+                    linkEdition={linkEdition}
+                    nextChapter={next}
+                  >
+                    {articleElement}
+                  </BookPages>
+                ) : (
+                  articleElement
+                );
+              })()}
+              {verticalMode && (
+                <div className="book-foot print-hidden">
+                  <BookVerseControls
+                    ranges={verseRanges}
+                    jump={jumpToVerse}
+                    store={activeVerseStore}
+                    book={book}
+                    chapter={chapterNumber}
+                    translationSelector={translationSelector}
+                  >
+                    <div ref={setActions} />
+                  </BookVerseControls>
+                  <div className="book-details" ref={setDetails} />
+                  {translationStatus && (
+                    <div className="col-span-full mt-1 flex justify-center">
+                      {translationStatus}
+                    </div>
+                  )}
+                </div>
               )}
-              onPointerEnter={() => {
-                if (!isPreviewEdition && !glosses && !glossLoading)
-                  ensureGlosses();
-              }}
-              onPointerDown={() => {
-                if (!isPreviewEdition && !glosses && !glossLoading)
-                  ensureGlosses();
-              }}
-              onClick={handleArticleClick}
-            >
-              {edition.paragraphs.map((paragraph, paragraphIndex) => (
-                <section
-                  key={`${edition.id}-p-${paragraphIndex}`}
-                  className={cn(paragraphIndex > 0 && "mt-3 sm:mt-4")}
-                >
-                  <div className="space-y-1">
-                    {paragraph.map((verse) => (
-                      <VerseRow
-                        key={verse.n}
-                        book={book}
-                        chapterNumber={chapterNumber}
-                        linkEdition={linkEdition}
-                        verse={verse}
-                        editionId={edition.id}
-                        known={unknownOnly ? known : undefined}
-                        rangeNotes={rangeNotes.get(verse.n)}
-                        onRange={startRange}
-                        selected={
-                          !!selectedRange &&
-                          verse.n >= selectedRange.start &&
-                          verse.n <= selectedRange.end
-                        }
-                        showEnglish={showEnglish}
-                        translation={translation}
-                        english={english}
-                        glosses={hasStudyAids ? activeGlosses : null}
-                        activeGlossKey={
-                          activeGloss?.verse === verse.n
-                            ? activeGloss.glossKey
-                            : undefined
-                        }
-                        bookmarked={chapterBookmarkSet.has(verse.n)}
-                        highlightColor={chapterHighlightMap.get(verse.n)}
-                        noteText={chapterNoteMap.get(verse.n)}
-                        onToggleBookmark={handleToggleBookmark}
-                        onSaveNote={handleSaveNote}
-                        onSetHighlight={handleSetHighlight}
-                        onJumpToVerse={jumpToVerse}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </article>
+            </div>
           </div>
 
           {/* Bottom Chapter Navigation (spans across book boundaries) */}
           <nav
             aria-label="Chapter navigation"
-            className="print-hidden mt-14 flex items-center justify-between gap-1 border-t border-border/80 pt-8"
+            className={cn(
+              "print-hidden flex items-center justify-between gap-1",
+              verticalMode ? "mt-7" : "mt-14 border-t border-border/80 pt-8",
+            )}
           >
             {previous ? (
               <Link
@@ -1371,6 +1557,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 loading={activeGlossLoading || !activeGlosses}
                 error={activeGlossError}
                 fontFace={fontFace}
+                verticalMode={verticalMode}
                 isSaved={
                   activeGloss ? savedWordKeys.has(activeGloss.glossKey) : false
                 }
@@ -1499,7 +1686,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 showGlossHints={showGlossHints}
                 onToggleGlossHints={toggleGlossHints}
                 verticalMode={verticalMode}
-                onToggleVerticalMode={toggleVerticalMode}
+                onToggleVerticalMode={toggleBook}
               />
             </Suspense>
           )}
@@ -1529,11 +1716,13 @@ function ChapterPicker({
   chapter,
   count,
   linkEdition,
+  compact = false,
 }: {
   book: ChapterPageData["book"];
   chapter: number;
   count: number;
   linkEdition?: Edition["id"];
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -1548,7 +1737,7 @@ function ChapterPicker({
         aria-haspopup="dialog"
         data-popup-open={open ? "" : undefined}
         aria-label={`Choose chapter, currently chapter ${chapter} of ${count}`}
-        className="flex h-11 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium shadow-xs transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:border-primary"
+        className="chapter-picker-trigger flex h-11 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium shadow-xs transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:border-primary"
         onPointerEnter={() => setMounted(true)}
         onFocus={() => setMounted(true)}
         onClick={() => {
@@ -1556,9 +1745,20 @@ function ChapterPicker({
           setOpen((prev) => !prev);
         }}
       >
-        <span>
-          Chapter {chapter} of {count}
-        </span>
+        {compact ? (
+          <>
+            <span className="max-[639px]:hidden">
+              Chapter {chapter} of {count}
+            </span>
+            <span className="tabular-nums sm:hidden">
+              {chapter}/{count}
+            </span>
+          </>
+        ) : (
+          <span>
+            Chapter {chapter} of {count}
+          </span>
+        )}
         <CaretDown
           aria-hidden
           className={cn(

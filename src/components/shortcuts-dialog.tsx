@@ -27,6 +27,10 @@ export function ShortcutsDialog({
     {
       title: "Navigation",
       items: [
+        {
+          keys: ["←", "→"],
+          description: "Next / previous page in vertical mode (or PgDn / PgUp)",
+        },
         { keys: ["j", "k"], description: "Next / previous verse" },
         { keys: ["[", "]"], description: "Previous / next chapter" },
         { keys: ["g"], description: "Open book, chapter & verse picker" },
