@@ -43,8 +43,8 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Playwright Chromium headless shell
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       - name: E2E tests
         run: pnpm test:e2e
