@@ -46,7 +46,8 @@ export function prepareAssets(root, mode, ci, run = generate) {
   if (mode !== "dev" && mode !== "build")
     throw new Error("Expected dev or build");
   if (ci) return run(root, mode);
-  const stamp = path.join(root, ".next/cache", `scripture-${mode}.sha256`);
+  const stamp = (kind) =>
+    path.join(root, ".next/cache", `scripture-${kind}.sha256`);
   const inputs = [
     "data",
     "scripts/prepare-assets.mjs",
@@ -57,20 +58,30 @@ export function prepareAssets(root, mode, ci, run = generate) {
     "src/lib/chapter.ts",
   ];
   const assets = ["src/fonts", "public/data", "public/sw-version.js"];
-  // Dev consumes committed chapters. Only a production build regenerates them.
-  if (mode === "dev") inputs.push("src/data");
-  else assets.push("src/data");
-
   const source = digest(root, inputs);
-  const current = () => source + digest(root, assets);
-  if (fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === current()) {
-    console.log("Reusing verified scripture assets and fonts.");
-  } else {
-    run(root, mode);
-    if (source === digest(root, inputs)) {
-      fs.mkdirSync(path.dirname(stamp), { recursive: true });
-      fs.writeFileSync(stamp, current());
+  const chapters = () => digest(root, ["src/data"]);
+  const current = (chapterHash) => source + chapterHash + digest(root, assets);
+  // A build also runs both dev generators. Dev never regenerates chapters,
+  // so its stamp cannot establish that the production inputs were processed.
+  const candidates = mode === "dev" ? ["dev", "build"] : ["build"];
+  const saved = candidates.map(stamp).filter((file) => fs.existsSync(file));
+  const before = saved.length || mode === "dev" ? chapters() : null;
+  if (saved.length) {
+    const signature = current(before);
+    if (saved.some((file) => fs.readFileSync(file, "utf8") === signature)) {
+      console.log("Reusing verified scripture assets and fonts.");
+      return;
     }
+  }
+
+  run(root, mode);
+  const after = chapters();
+  if (
+    source === digest(root, inputs) &&
+    (mode === "build" || before === after)
+  ) {
+    fs.mkdirSync(path.dirname(stamp(mode)), { recursive: true });
+    fs.writeFileSync(stamp(mode), current(after));
   }
 }
 

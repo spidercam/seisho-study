@@ -64,7 +64,7 @@ pnpm dev
 
 Open [localhost:3847](http://localhost:3847/). The development server checks font coverage at startup and reads the committed chapter data. After editing the sources in `data/`, run `pnpm chapter` and then `pnpm fonts` to refresh the generated files.
 
-Local `pnpm dev`, `pnpm dev:lan` and `pnpm build` reuse generated assets when the source data, generators, Node version and generated files still match their saved hashes. Development and production have separate checks. Delete `.next/cache/scripture-*.sha256` to force preparation. CI always runs the generators, and every production build still runs the full Next.js export.
+Local `pnpm dev`, `pnpm dev:lan` and `pnpm build` reuse generated assets when the source data, generators, Node version and generated files still match their saved hashes. Development can reuse a verified production build. Production never relies on a development run to verify generated chapters. Delete `.next/cache/scripture-*.sha256` to force preparation. CI always runs the generators, and every production build still runs the full Next.js export.
 
 ### Preview 口語訳 (1955) locally
 

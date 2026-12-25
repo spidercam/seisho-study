@@ -23,11 +23,14 @@ test("asset reuse checks inputs, outputs and mode and is disabled in CI", (t) =>
   };
   assert.ok(run("build"));
   assert.ok(!run("build"));
+  assert.ok(!run("dev"), "a verified build already produced the dev assets");
+  write("public/data/chunk.json", "edited");
   assert.ok(run("dev"));
   assert.ok(!run("dev"));
   write("src/data/john.json", "{}");
   assert.ok(run("dev"));
-  assert.ok(run("build"));
+  assert.ok(!run("dev"));
+  assert.ok(run("build"), "dev cannot certify generated chapters");
   write("data/source", "a");
   assert.ok(run("build"));
   write("data/source", "b");
@@ -46,4 +49,18 @@ test("asset reuse checks inputs, outputs and mode and is disabled in CI", (t) =>
     /failed/,
   );
   assert.ok(run("build"));
+});
+
+test("dev does not certify chapters edited during generation", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "scripture-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, "src/data"), { recursive: true });
+  prepareAssets(root, "dev", false, () => {
+    fs.writeFileSync(path.join(root, "src/data/john.json"), "{}");
+  });
+  let regenerated = false;
+  prepareAssets(root, "dev", false, () => {
+    regenerated = true;
+  });
+  assert.ok(regenerated);
 });
