@@ -497,7 +497,12 @@ export function HomeSearchBar({
                           )}
                           <p
                             lang="en"
-                            className="mt-0.5 line-clamp-2 font-en-serif text-xs leading-relaxed text-muted-foreground"
+                            className={cn(
+                              "mt-0.5 line-clamp-2 font-en-serif text-xs leading-relaxed text-muted-foreground",
+                              // Match the first mobile skeleton even when a narrower
+                              // system font fits the English excerpt on one line.
+                              idx === 0 && !isJaQuery && "max-sm:min-h-[2lh]",
+                            )}
                           >
                             <HighlightedText
                               text={hit.en}
