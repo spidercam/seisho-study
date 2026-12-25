@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import japaneseNames from "@/data/japanese-book-names.json";
 import {
   adjacentChapter,
   type Book,
@@ -12,6 +13,9 @@ import {
 // Load verse counts once from the tiny 4 KB manifest instead of eagerly
 // parsing all 66 books (46 MB of JSON) at module import time.
 let verseCountsCache: Record<BookName, number[]> | undefined;
+// Each export worker processes groups of adjacent chapters. Keep recent books
+// for overlapping groups without retaining the entire parsed corpus per worker.
+const MAX_CACHED_BOOKS = 4;
 const bookCache = new Map<BookName, Book>();
 
 let previewBooks:
@@ -48,8 +52,14 @@ function getBook(name: BookName): Book {
   if (!book) {
     const file = join(process.cwd(), "src/data", `${bookSlug(name)}.json`);
     book = JSON.parse(readFileSync(file, "utf8")) as Book;
-    bookCache.set(name, book);
+    if (bookCache.size >= MAX_CACHED_BOOKS) {
+      const oldest = bookCache.keys().next();
+      if (!oldest.done) bookCache.delete(oldest.value);
+    }
+  } else {
+    bookCache.delete(name);
   }
+  bookCache.set(name, book);
   return book;
 }
 
@@ -59,7 +69,7 @@ export function getChapterNumbers(name: BookName): number[] {
 }
 
 export function getJapaneseBookTitle(name: BookName): string {
-  return getBook(name).chapters[0]?.editions[0]?.book ?? "";
+  return japaneseNames[name];
 }
 
 /**

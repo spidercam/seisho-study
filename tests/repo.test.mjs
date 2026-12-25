@@ -650,12 +650,19 @@ describe("word-align", () => {
 
 describe("generated scripture data integrity", () => {
   it("keeps all 66 books and 1,189 chapters aligned with valid gloss references", () => {
+    const titles = JSON.parse(
+      fs.readFileSync(
+        path.join(root, "src/data/japanese-book-names.json"),
+        "utf8",
+      ),
+    );
     let totalChapters = 0;
     for (const name of bookNames) {
       const slug = bookSlug(name);
       const dataPath = path.join(root, "src/data", `${slug}.json`);
       assert.ok(fs.existsSync(dataPath), `Missing data file for ${name}`);
       const book = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+      assert.equal(titles[name], book.chapters[0].editions[0].book, name);
       totalChapters += book.chapters.length;
       const isOldTestament = testamentFor(name) === testaments[0];
       const expectedEditions = isOldTestament ? ["meiji"] : ["taisho", "meiji"];
