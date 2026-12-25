@@ -27,6 +27,7 @@ import {
 } from "react";
 import { FontSettings } from "@/components/font-size";
 import type { ActiveGloss } from "@/components/gloss-popover";
+import { PassageTools } from "@/components/passage-tools";
 import { ReaderFooter } from "@/components/reader-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,8 +40,10 @@ import {
   useActiveVerse,
 } from "@/hooks/use-active-verse";
 import { useChapterAssets } from "@/hooks/use-chapter-assets";
+
 import { useReadingHistory } from "@/hooks/use-reading-history";
 import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import type { Concordance } from "@/hooks/use-scripture-search";
 import {
   type HighlightColor,
   useStudyLibrary,
@@ -60,6 +63,7 @@ import {
   verseHash,
 } from "@/lib/chapter";
 import { chapterKey } from "@/lib/reading-plans";
+import { grammar, wordContext } from "@/lib/reading-tools";
 import { withBasePath } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -148,6 +152,10 @@ export function Reader({ data }: { data: ChapterPageData }) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
 
+  const [range, setRange] = useState<{ start: number; end: number } | null>(
+    null,
+  );
+  const [word, setWord] = useState<Concordance>();
   const [editionId, setEditionId] = useState<Edition["id"]>(data.edition.id);
 
   const [activeGloss, setActiveGloss] = useState<ActiveGloss | null>(null);
@@ -181,6 +189,8 @@ export function Reader({ data }: { data: ChapterPageData }) {
     highlights,
     completedChapters,
     activePlanId,
+    known,
+    toggleKnown,
     toggleBookmark,
     removeBookmark,
     toggleSavedWord,
@@ -188,6 +198,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
     reviewSavedWord,
     saveNote,
     deleteNote,
+    highlightRange,
     setHighlight,
     toggleChapterComplete,
     setActivePlan,
@@ -209,12 +220,22 @@ export function Reader({ data }: { data: ChapterPageData }) {
     const map = new Map<number, string>();
     for (const item of notes) {
       if (item.book === book && item.chapter === chapterNumber) {
-        map.set(item.verse, item.text);
+        if (!item.end) map.set(item.verse, item.text);
       }
     }
     return map;
   }, [notes, book, chapterNumber]);
 
+  const rangeNotes = useMemo(() => {
+    const groups = new Map<number, { end: number; text: string }[]>();
+    for (const n of notes) {
+      if (n.book !== book || n.chapter !== chapterNumber || !n.end) continue;
+      const group = groups.get(n.verse) ?? [];
+      group.push({ end: n.end, text: n.text });
+      groups.set(n.verse, group);
+    }
+    return groups;
+  }, [notes, book, chapterNumber]);
   const chapterHighlightMap = useMemo(() => {
     const map = new Map<number, HighlightColor>();
     for (const item of highlights) {
@@ -292,6 +313,22 @@ export function Reader({ data }: { data: ChapterPageData }) {
         ? meijiEdition
         : data.edition;
 
+  const startRange = useCallback((start: number, end = start) => {
+    setRange({ start, end });
+  }, []);
+  const selectedRange = useMemo(() => {
+    if (!range) return null;
+    const matches = edition.paragraphs
+      .flat()
+      .filter((v) => v.n <= range.end && (v.end ?? v.n) >= range.start);
+    const last = matches.at(-1);
+    return last ? { start: matches[0].n, end: last.end ?? last.n } : null;
+  }, [range, edition]);
+  const grammarEntry = activeGloss?.glossKey.startsWith("grammar:")
+    ? grammar[activeGloss.glossKey.slice(8)]
+    : undefined;
+  const glossEntry =
+    grammarEntry ?? (activeGloss && activeGlosses?.[activeGloss.glossKey]);
   const totalVerses = data.kjv.length;
 
   const {
@@ -322,6 +359,8 @@ export function Reader({ data }: { data: ChapterPageData }) {
     translation,
     showEnglish,
     animationsReady,
+    unknownOnly,
+    toggleUnknownOnly,
     furiganaEnabled,
     showGlossHints,
     verticalMode,
@@ -394,7 +433,16 @@ export function Reader({ data }: { data: ChapterPageData }) {
         setEditionId(data.edition.id);
       }
 
-      const hashMatch = window.location.hash.match(/^#v(\d+)$/);
+      if (window.location.hash === "#review") {
+        setLibraryMounted(true);
+        setLibraryOpen(true);
+      }
+      const hashMatch = window.location.hash.match(/^#v(\d+)(?:-(\d+))?$/);
+      const start = Number(hashMatch?.[1]),
+        end = Number(hashMatch?.[2]);
+      setRange(
+        start >= 1 && end > start && end <= totalVerses ? { start, end } : null,
+      );
       if (hashMatch) {
         const requestedVerse = Number(hashMatch[1]);
         if (requestedVerse >= 1 && requestedVerse <= totalVerses) {
@@ -443,6 +491,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
     pendingVerseRef.current = undefined;
     restoreVerseInstant(verse);
   }, [
+    unknownOnly,
     fontStep,
     fontFace,
     edition.id,
@@ -562,12 +611,20 @@ export function Reader({ data }: { data: ChapterPageData }) {
     [book, chapterNumber, setHighlight],
   );
 
-  const handleFindOccurrences = useCallback((term: string) => {
+  const handleFindOccurrences = (term: string) => {
+    if (activeGloss && glossEntry && !grammarEntry && !isPreviewEdition) {
+      setWord({
+        lemma: term,
+        dictionaryReading: glossEntry.reading,
+        reading: activeGloss.ruby || glossEntry.reading,
+        spelling: activeGloss.anchor.dataset.surface || term,
+      });
+    }
     setActiveGloss(null);
     setSearchInitialQuery(term);
     setSearchMounted(true);
     setSearchOpen(true);
-  }, []);
+  };
 
   const copyActiveVerse = useCallback(() => {
     const activeNum = activeVerseRef.current;
@@ -740,7 +797,10 @@ export function Reader({ data }: { data: ChapterPageData }) {
 
   const currentEditionMeta = editionMeta[edition.id];
   const handleSelectVerse = useCallback(
-    (v: number) => jumpToVerse(v, true),
+    (v: number) => {
+      setRange(null);
+      jumpToVerse(v, true);
+    },
     [jumpToVerse],
   );
 
@@ -849,6 +909,11 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 face={fontFace}
                 onFace={changeFontFace}
                 showFurigana={showFurigana}
+                unknownOnly={unknownOnly}
+                onUnknownOnly={() => {
+                  snapshotVerse();
+                  toggleUnknownOnly();
+                }}
                 onToggleFurigana={toggleFurigana}
                 showGlossHints={showGlossHints}
                 onToggleGlossHints={toggleGlossHints}
@@ -1103,6 +1168,55 @@ export function Reader({ data }: { data: ChapterPageData }) {
                   )}
                 </div>
               )}
+            {selectedRange && (
+              <PassageTools
+                key={`${book}-${chapterNumber}-${selectedRange.start}-${selectedRange.end}`}
+                book={book}
+                chapter={chapterNumber}
+                edition={linkEdition}
+                verses={edition.paragraphs.flat()}
+                {...selectedRange}
+                english={english}
+                translation={bsbChapter ? translation : "KJV"}
+                note={
+                  notes.find(
+                    (n) =>
+                      n.book === book &&
+                      n.chapter === chapterNumber &&
+                      n.verse === selectedRange.start &&
+                      (n.end ?? n.verse) === selectedRange.end,
+                  )?.text
+                }
+                onEnd={(end) => setRange({ ...selectedRange, end })}
+                onSave={(text, snippet) =>
+                  saveNote({
+                    book,
+                    chapter: chapterNumber,
+                    verse: selectedRange.start,
+                    end:
+                      selectedRange.end > selectedRange.start
+                        ? selectedRange.end
+                        : undefined,
+                    text,
+                    snippet,
+                  })
+                }
+                onHighlight={(rows, color) =>
+                  highlightRange(book, chapterNumber, rows, color)
+                }
+                onClose={() => {
+                  setRange(null);
+                  if (location.hash.includes("-"))
+                    history.replaceState(
+                      history.state,
+                      "",
+                      location.pathname +
+                        location.search +
+                        verseHash(selectedRange.start),
+                    );
+                }}
+              />
+            )}
             {/* Verse-by-Verse Reader (delegated gloss clicks, continuous DOM) */}
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: delegates clicks from focusable child <button class="gloss-token"> elements */}
             <article
@@ -1133,6 +1247,15 @@ export function Reader({ data }: { data: ChapterPageData }) {
                         chapterNumber={chapterNumber}
                         linkEdition={linkEdition}
                         verse={verse}
+                        editionId={edition.id}
+                        known={unknownOnly ? known : undefined}
+                        rangeNotes={rangeNotes.get(verse.n)}
+                        onRange={startRange}
+                        selected={
+                          !!selectedRange &&
+                          verse.n >= selectedRange.start &&
+                          verse.n <= selectedRange.end
+                        }
                         showEnglish={showEnglish}
                         translation={translation}
                         english={english}
@@ -1238,9 +1361,11 @@ export function Reader({ data }: { data: ChapterPageData }) {
             <Suspense fallback={null}>
               <GlossPopover
                 active={activeGloss}
-                gloss={
-                  activeGloss && activeGlosses
-                    ? activeGlosses[activeGloss.glossKey]
+                gloss={glossEntry ?? undefined}
+                known={!!activeGloss && known.has(activeGloss.glossKey)}
+                onKnown={
+                  activeGloss?.ruby
+                    ? () => toggleKnown(activeGloss.glossKey)
                     : undefined
                 }
                 loading={activeGlossLoading || !activeGlosses}
@@ -1250,17 +1375,24 @@ export function Reader({ data }: { data: ChapterPageData }) {
                   activeGloss ? savedWordKeys.has(activeGloss.glossKey) : false
                 }
                 onToggleSave={
-                  activeGloss && activeGlosses?.[activeGloss.glossKey]
+                  activeGloss && glossEntry && !grammarEntry
                     ? () =>
-                        toggleSavedWord(
-                          activeGloss.glossKey,
-                          activeGlosses[activeGloss.glossKey],
-                          {
-                            book,
-                            chapter: chapterNumber,
-                            verse: activeGloss.verse ?? activeVerseRef.current,
-                          },
-                        )
+                        toggleSavedWord(activeGloss.glossKey, glossEntry, {
+                          book,
+                          chapter: chapterNumber,
+                          verse: activeGloss.verse ?? activeVerseRef.current,
+                          edition: edition.id,
+                          context: wordContext(
+                            edition.paragraphs
+                              .flat()
+                              .find(
+                                (v) =>
+                                  v.n <= (activeGloss.verse ?? 1) &&
+                                  (v.end ?? v.n) >= (activeGloss.verse ?? 1),
+                              ),
+                            activeGloss.glossKey,
+                          ),
+                        })
                     : undefined
                 }
                 onFindOccurrences={handleFindOccurrences}
@@ -1278,12 +1410,14 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 onClose={() => {
                   setSearchOpen(false);
                   setSearchInitialQuery(undefined);
+                  setWord(undefined);
                 }}
                 triggerRef={searchTriggerRef}
                 currentBook={book}
                 currentChapter={chapterNumber}
                 preferMeiji={linkEdition === "meiji"}
                 activeTranslation={translation}
+                word={word}
                 initialQuery={searchInitialQuery}
                 onSelectVerse={handleSelectVerse}
               />
@@ -1356,6 +1490,11 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 face={fontFace}
                 onFace={changeFontFace}
                 showFurigana={showFurigana}
+                unknownOnly={unknownOnly}
+                onUnknownOnly={() => {
+                  snapshotVerse();
+                  toggleUnknownOnly();
+                }}
                 onToggleFurigana={toggleFurigana}
                 showGlossHints={showGlossHints}
                 onToggleGlossHints={toggleGlossHints}

@@ -23,6 +23,8 @@ export type SavedWord = {
   verse: number;
   savedAt: number;
   srs?: SrsState;
+  context?: { sentence: string; prompt: string };
+  edition?: "taisho" | "meiji" | "kougo";
 };
 
 export type VerseBookmark = {
@@ -34,6 +36,7 @@ export type VerseBookmark = {
 };
 
 export type VerseNote = {
+  end?: number;
   book: BookName;
   chapter: number;
   verse: number;

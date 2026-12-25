@@ -14,7 +14,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const srcDataDir = path.join(root, "src/data");
 const publicDataDir = path.join(root, "public/data");
 const swVersionPath = path.join(root, "public/sw-version.js");
-const SW_SCHEMA_VERSION = "3";
+const SW_SCHEMA_VERSION = "4";
 
 export function compactGloss(gloss) {
   const out = {
@@ -84,6 +84,7 @@ function main() {
     ot3: [],
     ot4: [],
   };
+  const concordance = new Map();
   const meijiNtSearch = [];
   const ntReadingsSearch = [];
 
@@ -114,20 +115,51 @@ function main() {
 
     // 2. Per-chapter glosses & NT Meiji edition assets + search corpus
     const isOldTestament = testamentFor(name) === testaments[0];
+    const bucketKey = !isOldTestament
+      ? "nt"
+      : bookIndex < 5
+        ? "ot1"
+        : bookIndex < 17
+          ? "ot2"
+          : bookIndex < 22
+            ? "ot3"
+            : "ot4";
     const searchChapters = [];
     const meijiChapters = [];
     const readingChapters = [];
 
     for (const chapter of book.chapters) {
+      // Older vocabulary backups lack a sentence. Load just the source
+      // chapter for those cards, keeping normal reviews fully local.
+      writeJson(
+        path.join(publicDataDir, "context", slug, `${chapter.number}.json`),
+        toCompactEdition(chapter.editions[0]).paragraphs.flat(),
+      );
       const glosses = {};
       for (const edition of chapter.editions) {
+        const indexName =
+          edition === chapter.editions[0] ? bucketKey : "nt-meiji";
+        if (!concordance.has(indexName)) concordance.set(indexName, new Map());
+        const index = concordance.get(indexName);
         for (const paragraph of edition.paragraphs) {
           for (const verse of paragraph) {
             for (const token of verse.tokens) {
-              if (token.t !== "text" && !glosses[token.g]) {
-                const gloss = book.glosses[token.g];
-                if (gloss) glosses[token.g] = compactGloss(gloss);
-              }
+              if (token.t === "text") continue;
+              const entry = book.glosses[token.g];
+              if (!entry) continue;
+              const fields = [
+                entry.lemma,
+                entry.reading || entry.lemma,
+                token.s,
+                token.r || entry.reading || entry.lemma,
+              ];
+              const key = JSON.stringify(fields);
+              if (!index.has(key)) index.set(key, [...fields, []]);
+              const refs = index.get(key)[4];
+              // Pack book, chapter and verse into a sortable numeric reference.
+              const ref = (bookIndex * 1000 + chapter.number) * 1000 + verse.n;
+              if (refs.at(-1) !== ref) refs.push(ref);
+              glosses[token.g] ??= compactGloss(entry);
             }
           }
         }
@@ -160,15 +192,6 @@ function main() {
       searchChapters.push(buildSearchChapterTuple(chapter));
     }
 
-    const bucketKey = !isOldTestament
-      ? "nt"
-      : bookIndex < 5
-        ? "ot1"
-        : bookIndex < 17
-          ? "ot2"
-          : bookIndex < 22
-            ? "ot3"
-            : "ot4";
     searchBuckets[bucketKey].push([bookIndex, searchChapters]);
     bsbSearchBuckets[bucketKey].push([bookIndex, bsbBook]);
     if (meijiChapters.length > 0) {
@@ -191,6 +214,12 @@ function main() {
     ntReadingsSearch,
   );
 
+  for (const [key, index] of concordance) {
+    writeJson(
+      path.join(publicDataDir, "search", `words-${key}.json`),
+      Array.from(index.values()),
+    );
+  }
   // Stamp a deterministic cache version for public/sw.js so deploys cleanly
   // rotate caches whenever scripture data or search schemas change.
   const cacheVersion = `seisho-study-${versionHash.digest("hex").slice(0, 10)}`;

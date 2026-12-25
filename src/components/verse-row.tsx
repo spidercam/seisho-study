@@ -32,12 +32,12 @@ import {
   type Translation,
   verseHash,
 } from "@/lib/chapter";
+import { annotatedTokens } from "@/lib/reading-tools";
 import { withBasePath } from "@/lib/site";
 import { HIGHLIGHT_COLORS, type HighlightColor } from "@/lib/study-export";
 import { cn } from "@/lib/utils";
 import { alignVerseWords } from "@/lib/word-align";
-
-const HIGHLIGHT_SWATCH: Record<
+export const HIGHLIGHT_SWATCH: Record<
   HighlightColor,
   { label: string; dotClass: string }
 > = {
@@ -71,6 +71,11 @@ export const VerseRow = memo(function VerseRow({
   chapterNumber,
   linkEdition,
   verse,
+  known,
+  rangeNotes,
+  onRange,
+  selected,
+  editionId,
   showEnglish,
   translation,
   english,
@@ -88,6 +93,11 @@ export const VerseRow = memo(function VerseRow({
   chapterNumber: number;
   linkEdition?: Edition["id"];
   verse: CompactVerse;
+  editionId: Edition["id"];
+  known?: ReadonlySet<string>;
+  rangeNotes?: { end: number; text: string }[];
+  onRange: (start: number, end?: number) => void;
+  selected: boolean;
   showEnglish: boolean;
   translation: Translation;
   english: string[];
@@ -119,6 +129,10 @@ export const VerseRow = memo(function VerseRow({
     }
   }, [editorOpen, noteText]);
 
+  const tokens = useMemo(
+    () => (editionId === "kougo" ? verse.t : annotatedTokens(verse.t)),
+    [editionId, verse.t],
+  );
   const measure = useMemo(() => verticalMeasure(verse.t), [verse.t]);
   const verseEnd = verse.end ?? verse.n;
   const verseLabel = verse.end ? `${verse.n}–${verse.end}` : String(verse.n);
@@ -236,6 +250,7 @@ export const VerseRow = memo(function VerseRow({
       id={`v${verse.n}`}
       data-verse-anchor={verse.n}
       data-verse-end={verse.end}
+      data-selected={selected || undefined}
       data-highlight={highlightColor}
       className="verse-row parallel-grid group relative rounded-md"
       onPointerOver={handlePointerOver}
@@ -336,6 +351,10 @@ export const VerseRow = memo(function VerseRow({
                         : "Add note or highlight"}
                     </Menu.Item>
                   )}
+                  <Menu.Item onClick={() => onRange(verse.n)}>
+                    <Plus className="size-4" aria-hidden />
+                    Select passage
+                  </Menu.Item>
                   <Menu.Item onClick={handleCopy}>
                     <Copy className="size-4" aria-hidden />
                     Copy verse and link
@@ -350,10 +369,11 @@ export const VerseRow = memo(function VerseRow({
           className="scripture min-w-0 flex-1"
           style={{ "--verse-measure": measure } as CSSProperties}
         >
-          {verse.t.map((token, tokenIndex) => (
+          {tokens.map((token, tokenIndex) => (
             <CompactTokenView
               key={tokenIndex}
               token={token}
+              known={known}
               aligned={
                 typeof token !== "string" &&
                 Boolean(highlightedJaKeys?.has(token[1]))
@@ -422,6 +442,19 @@ export const VerseRow = memo(function VerseRow({
         </div>
       </div>
 
+      {rangeNotes?.map((n) => (
+        <button
+          key={n.end}
+          type="button"
+          onClick={() => onRange(verse.n, n.end)}
+          className="print-hidden col-span-full mx-3 mb-2 rounded-lg border bg-note-surface/60 px-3 py-2 text-left text-xs leading-relaxed"
+        >
+          <strong className="mr-2 text-note">
+            {verse.n}–{n.end}
+          </strong>
+          {n.text}
+        </button>
+      ))}
       {/* Inline personal study note preview */}
       {!editorOpen && noteText && (
         <div className="print-hidden col-span-full px-3 pb-2.5 pl-9 sm:px-4 sm:pl-12">
@@ -574,7 +607,9 @@ export const VerseRow = memo(function VerseRow({
 function CompactTokenView({
   token,
   aligned,
+  known,
 }: {
+  known?: ReadonlySet<string>;
   token: CompactToken;
   aligned?: boolean;
 }) {
@@ -584,13 +619,17 @@ function CompactTokenView({
   return (
     <button
       type="button"
-      className="gloss-token"
+      className={cn(
+        "gloss-token",
+        glossKey.startsWith("grammar:") && "grammar-token",
+      )}
+      data-surface={surface}
       data-g={glossKey}
       data-r={ruby}
       data-aligned={aligned ? "true" : undefined}
       aria-haspopup="dialog"
     >
-      {ruby ? (
+      {ruby && !known?.has(glossKey) ? (
         <ruby>
           {surface}
           <rt>{ruby}</rt>

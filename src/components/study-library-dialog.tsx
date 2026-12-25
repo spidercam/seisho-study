@@ -169,7 +169,12 @@ export function StudyLibraryDialog({
   onRemoveBookmark: (book: BookName, chapter: number, verse: number) => void;
   onRemoveWord: (key: string) => void;
   onReviewWord: (key: string, rating: SrsRating) => void;
-  onDeleteNote: (book: BookName, chapter: number, verse: number) => void;
+  onDeleteNote: (
+    book: BookName,
+    chapter: number,
+    verse: number,
+    end?: number,
+  ) => void;
   onRemoveHighlight: (book: BookName, chapter: number, verse: number) => void;
   onToggleChapterComplete: (book: BookName, chapter: number) => void;
   onSelectPlan: (planId: ReadingPlanId) => void;
@@ -210,6 +215,15 @@ export function StudyLibraryDialog({
 
   useEffect(() => {
     if (!open) return;
+    if (window.location.hash === "#review") {
+      setTab("vocab");
+      setFlashcardsMode(true);
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+    }
     setOfflineBooks(readOfflineBooks());
     setBackupStatus(null);
     loadVerseCounts()
@@ -533,12 +547,15 @@ export function StudyLibraryDialog({
                           </h3>
                           <ul className="space-y-2">
                             {filteredNotes.map((item) => {
+                              const hash = item.end
+                                ? `#v${item.verse}-${item.end}`
+                                : verseHash(item.verse);
                               const isSameChapter =
                                 item.book === currentBook &&
                                 item.chapter === currentChapter;
                               return (
                                 <li
-                                  key={`note-${item.book}-${item.chapter}-${item.verse}`}
+                                  key={`note-${item.book}-${item.chapter}-${item.verse}-${item.end ?? ""}`}
                                   className="flex items-start justify-between gap-2 rounded-xl border border-border/70 bg-card/60 px-3 py-2.5"
                                 >
                                   <Link
@@ -547,12 +564,15 @@ export function StudyLibraryDialog({
                                         item.book,
                                         item.chapter,
                                         linkEdition,
-                                      ) + verseHash(item.verse)
+                                      ) + hash
                                     }
                                     prefetch={false}
                                     onNavigate={(event) => {
                                       onClose();
-                                      if (isSameChapter) {
+                                      if (isSameChapter && item.end) {
+                                        event.preventDefault();
+                                        window.location.hash = hash;
+                                      } else if (isSameChapter) {
                                         event.preventDefault();
                                         onSelectVerse(item.verse);
                                       }
@@ -562,6 +582,7 @@ export function StudyLibraryDialog({
                                     <div className="flex items-baseline gap-2">
                                       <span className="text-sm font-semibold text-primary">
                                         {item.book} {item.chapter}:{item.verse}
+                                        {item.end ? `–${item.end}` : ""}
                                       </span>
                                       <span
                                         lang="ja"
@@ -589,9 +610,10 @@ export function StudyLibraryDialog({
                                         item.book,
                                         item.chapter,
                                         item.verse,
+                                        item.end,
                                       )
                                     }
-                                    aria-label={`Delete note for ${item.book} ${item.chapter}:${item.verse}`}
+                                    aria-label={`Delete note for ${item.book} ${item.chapter}:${item.verse}${item.end ? `–${item.end}` : ""}`}
                                     className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
                                   >
                                     <Trash aria-hidden className="size-3.5" />
@@ -875,8 +897,9 @@ export function StudyLibraryDialog({
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                       Export your bookmarks, personal notes, highlights, saved
-                      vocabulary (with flashcard progress), and reading plans as
-                      a JSON file to transfer or back up across devices.
+                      known words, vocabulary (with flashcard progress), and
+                      reading plans as a JSON file to transfer or back up across
+                      devices.
                     </p>
                   </div>
 

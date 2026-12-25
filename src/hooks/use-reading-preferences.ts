@@ -40,6 +40,16 @@ export function useReadingPreferences({
   const [translation, setTranslation] = useState<Translation>("KJV");
   const [showEnglish, setShowEnglish] = useState(true);
   const [animationsReady, setAnimationsReady] = useState(false);
+  const [unknownOnly, setUnknownOnly] = useState(false);
+  useEffect(() => {
+    try {
+      setUnknownOnly(localStorage.getItem("seisho-unknown-only") === "true");
+    } catch {}
+  }, []);
+  const toggleUnknownOnly = () => {
+    setUnknownOnly(!unknownOnly);
+    saveStorage("seisho-unknown-only", String(!unknownOnly));
+  };
   const [furiganaEnabled, setShowFurigana] = useState(true);
   const [showGlossHints, setShowGlossHints] = useState(true);
   const [verticalMode, setVerticalMode] = useState(false);
@@ -194,6 +204,8 @@ export function useReadingPreferences({
     translation,
     showEnglish,
     animationsReady,
+    unknownOnly,
+    toggleUnknownOnly,
     furiganaEnabled,
     showGlossHints,
     verticalMode,

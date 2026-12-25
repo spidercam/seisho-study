@@ -8,10 +8,12 @@ import {
   loadNtReadingsSearch,
   loadSearchBucket,
   loadVerseCounts,
+  loadWordIndex,
   type SearchBookTuple,
   type SearchBsbBookTuple,
   type SearchBucketKey,
   type SearchJaBookTuple,
+  type WordIndex,
 } from "@/lib/assets";
 import {
   type BookName,
@@ -27,6 +29,13 @@ import {
   type Translation,
 } from "@/lib/chapter";
 
+export type Concordance = {
+  lemma: string;
+  dictionaryReading: string;
+  spelling: string;
+  reading: string;
+};
+export type MatchMode = "word" | "spelling" | "reading";
 type SearchScope = "all" | "nt" | "ot";
 type SearchJaEdition = "taisho" | "meiji";
 
@@ -38,6 +47,7 @@ export type SearchHit = {
   ja: string;
   en: string;
   readingMatch?: string;
+  matchedWord?: string;
   matchedIn: "ja" | "en" | "reading";
   openInMeiji: boolean;
 };
@@ -59,17 +69,24 @@ function hasJapanese(text: string): boolean {
   return /[\u3040-\u30ff\u3400-\u9fff\uF900-\uFAFF]/.test(text);
 }
 
+function indexName(key: SearchBucketKey, meiji: boolean) {
+  return key === "nt" && meiji ? "nt-meiji" : key;
+}
 function hasKana(text: string): boolean {
   return /[\u3040-\u30ff]/.test(text);
 }
 
 export function useScriptureSearch({
   enabled,
+  concordance,
+  mode,
   initialTranslation = "KJV",
   initialJaEdition = "taisho",
   initialVerseCounts = null,
 }: {
   enabled: boolean;
+  concordance?: Concordance;
+  mode?: MatchMode;
   initialTranslation?: Translation;
   initialJaEdition?: SearchJaEdition;
   initialVerseCounts?: Record<BookName, number[]> | null;
@@ -117,7 +134,10 @@ export function useScriptureSearch({
   const isJaQuery = hasJapanese(deferredQuery);
   const needsMeijiNt = searchJaEdition === "meiji" && scope !== "ot";
   const needsBsb = searchTranslation === "BSB";
+  const [indexes, setIndexes] = useState<Record<string, WordIndex>>({});
+  const needsWords = !!concordance;
   const needsReadings =
+    !needsWords &&
     isJaQuery &&
     hasKana(deferredQuery) &&
     searchJaEdition === "taisho" &&
@@ -139,6 +159,15 @@ export function useScriptureSearch({
     };
 
     for (const key of requiredBuckets) {
+      if (needsWords) {
+        const name = indexName(key, needsMeijiNt);
+        loadWordIndex(name).then((index) => {
+          if (active)
+            setIndexes((prev) =>
+              prev[name] ? prev : { ...prev, [name]: index },
+            );
+        }, onError);
+      }
       loadSearchBucket(key).then((data) => {
         if (active)
           setBuckets((prev) => (prev[key] ? prev : { ...prev, [key]: data }));
@@ -160,7 +189,14 @@ export function useScriptureSearch({
     return () => {
       active = false;
     };
-  }, [enabled, requiredBuckets, needsBsb, needsMeijiNt, retryCount]);
+  }, [
+    enabled,
+    requiredBuckets,
+    needsWords,
+    needsBsb,
+    needsMeijiNt,
+    retryCount,
+  ]);
 
   // Lazy-load NT furigana reading index only when the query contains kana
   useEffect(() => {
@@ -184,11 +220,18 @@ export function useScriptureSearch({
     ? requiredBuckets.filter((k) => Boolean(bsbBuckets[k])).length
     : 0;
   const totalExpected =
+    (needsWords ? requiredBuckets.length : 0) +
     requiredBuckets.length +
     (needsBsb ? requiredBuckets.length : 0) +
     (needsMeijiNt ? 1 : 0);
   const totalLoaded =
-    coreLoaded + bsbLoaded + (needsMeijiNt && meijiNtBooks ? 1 : 0);
+    (needsWords
+      ? requiredBuckets.filter((k) => indexes[indexName(k, needsMeijiNt)])
+          .length
+      : 0) +
+    coreLoaded +
+    bsbLoaded +
+    (needsMeijiNt && meijiNtBooks ? 1 : 0);
   const loading = enabled && !loadError && totalLoaded < totalExpected;
 
   const meijiByBook = useMemo(() => {
@@ -254,6 +297,28 @@ export function useScriptureSearch({
       const books = buckets[key];
       if (!books || (needsBsb && !bsbBuckets[key])) continue;
       if (key === "nt" && needsMeijiNt && !meijiByBook) continue;
+      const matches = new Map<number, string>();
+      if (concordance) {
+        const index = indexes[indexName(key, needsMeijiNt)];
+        if (!index) continue;
+        const reading = normalizeJapaneseSearch(concordance.reading);
+        for (const [
+          lemma,
+          dictionaryReading,
+          spelling,
+          pronunciation,
+          refs,
+        ] of index) {
+          const match =
+            mode === "reading"
+              ? normalizeJapaneseSearch(pronunciation) === reading
+              : mode === "spelling"
+                ? spelling === concordance.spelling
+                : lemma === concordance.lemma &&
+                  dictionaryReading === concordance.dictionaryReading;
+          if (match) for (const ref of refs) matches.set(ref, spelling);
+        }
+      }
       for (const [bookIndex, chapters] of books) {
         const book = bookNames[bookIndex];
         const isNt = key === "nt";
@@ -278,9 +343,14 @@ export function useScriptureSearch({
             for (let vPos = 0; vPos < jaVerses.length; vPos++) {
               const [verseNum, jaText, endVerse] = jaVerses[vPos];
               const normalizedSurface = surfaces[vPos];
-              const surfaceHit = jaNeedles.every((needle) =>
-                normalizedSurface.includes(needle),
+              const matchedWord = matches.get(
+                (bookIndex * 1000 + chIdx + 1) * 1000 + verseNum,
               );
+              const surfaceHit = concordance
+                ? !!matchedWord
+                : jaNeedles.every((needle) =>
+                    normalizedSurface.includes(needle),
+                  );
               const reading = readings?.[vPos];
               const readingTextMatch =
                 !surfaceHit &&
@@ -302,6 +372,7 @@ export function useScriptureSearch({
                       endVerse,
                       ja: jaText,
                       en: enTexts[verseNum - 1] ?? "",
+                      matchedWord,
                       readingMatch: readingTextMatch,
                       matchedIn: surfaceHit ? "ja" : "reading",
                       openInMeiji: isNt && searchJaEdition === "meiji",
@@ -358,6 +429,9 @@ export function useScriptureSearch({
       bookBreakdown: breakdown,
     };
   }, [
+    concordance,
+    mode,
+    indexes,
     bookFilter,
     bsbBuckets,
     bsbByBook,
@@ -378,7 +452,7 @@ export function useScriptureSearch({
   useEffect(() => {
     setResultLimit(RESULTS_PAGE_SIZE);
     setBookFilter(null);
-  }, [query, scope, searchTranslation, searchJaEdition]);
+  }, [query, scope, searchTranslation, searchJaEdition, mode]);
 
   const retry = () => setRetryCount((n) => n + 1);
   const showMore = () => setResultLimit((prev) => prev + RESULTS_PAGE_SIZE);

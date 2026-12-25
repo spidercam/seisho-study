@@ -9,14 +9,39 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SavedWord } from "@/hooks/use-study-library";
+import { loadMeijiEdition } from "@/lib/assets";
 import {
   type BookName,
+  bookSlug,
+  type CompactVerse,
   chapterHref,
   type Edition,
+  testamentFor,
+  testaments,
   verseHash,
 } from "@/lib/chapter";
 import { isCardDue, previewIntervals, type SrsRating } from "@/lib/flashcards";
+import { wordContext } from "@/lib/reading-tools";
+import { withBasePath } from "@/lib/site";
 import { cn } from "@/lib/utils";
+
+async function recoverContext(word: SavedWord) {
+  const response = await fetch(
+    withBasePath(`/data/context/${bookSlug(word.book)}/${word.chapter}.json`),
+  );
+  if (!response.ok) return;
+  const verses: CompactVerse[] = await response.json();
+  const context = wordContext(
+    verses.find((v) => v.n === word.verse),
+    word.key,
+  );
+  if (context || testamentFor(word.book) === testaments[0]) return context;
+  const meiji = await loadMeijiEdition(word.book, word.chapter);
+  return wordContext(
+    meiji.paragraphs.flat().find((v) => v.n === word.verse),
+    word.key,
+  );
+}
 
 const RATING_BUTTONS: ReadonlyArray<{
   rating: SrsRating;
@@ -69,6 +94,7 @@ export function VocabFlashcards({
   onCloseDialog: () => void;
   onExitReview: () => void;
 }) {
+  const [cloze, setCloze] = useState(false);
   const [practiceAll, setPracticeAll] = useState(false);
   const [queue, setQueue] = useState<string[]>(() => {
     const now = Date.now();
@@ -92,6 +118,29 @@ export function VocabFlashcards({
 
   const currentKey = activeQueue[0];
   const currentWord = currentKey ? wordMap.get(currentKey) : undefined;
+  const [recovered, setRecovered] = useState<{
+    word: SavedWord;
+    context: SavedWord["context"];
+  }>();
+  useEffect(() => {
+    if (!currentWord || currentWord.context) return;
+    let active = true;
+    recoverContext(currentWord)
+      .then((context) => {
+        if (active) setRecovered({ word: currentWord, context });
+      })
+      .catch(() => {
+        /* The ordinary card is available offline. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentWord]);
+  const context =
+    currentWord?.context ??
+    (recovered && recovered.word === currentWord
+      ? recovered.context
+      : undefined);
   const intervals = useMemo(
     () => (currentWord ? previewIntervals(currentWord.srs) : null),
     [currentWord],
@@ -131,6 +180,11 @@ export function VocabFlashcards({
         return;
       }
       if (!currentWord) return;
+      if (
+        (event.key === " " || event.key === "Enter") &&
+        target?.closest("a,button")
+      )
+        return;
 
       if (!revealed && (event.key === " " || event.key === "Enter")) {
         event.preventDefault();
@@ -214,7 +268,7 @@ export function VocabFlashcards({
                 chapterHref(
                   currentWord.book,
                   currentWord.chapter,
-                  linkEdition,
+                  currentWord.edition ?? linkEdition,
                 ) + verseHash(currentWord.verse)
               }
               prefetch={false}
@@ -222,7 +276,9 @@ export function VocabFlashcards({
                 onCloseDialog();
                 if (
                   currentWord.book === currentBook &&
-                  currentWord.chapter === currentChapter
+                  currentWord.chapter === currentChapter &&
+                  (!currentWord.edition ||
+                    currentWord.edition === (linkEdition ?? "taisho"))
                 ) {
                   event.preventDefault();
                   onSelectVerse(currentWord.verse);
@@ -235,12 +291,34 @@ export function VocabFlashcards({
           </div>
 
           <div className="py-8 text-center">
-            <p
-              lang="ja"
-              className="font-serif text-4xl font-medium tracking-wide text-foreground"
-            >
-              {currentWord.lemma}
-            </p>
+            {context && (
+              <>
+                <button
+                  type="button"
+                  className="study-chip mb-4"
+                  aria-pressed={cloze}
+                  onClick={() => setCloze(!cloze)}
+                >
+                  Fill in the blank
+                </button>
+                {cloze && (
+                  <p
+                    lang="ja"
+                    className="mb-3 font-serif text-xl leading-relaxed"
+                  >
+                    {revealed ? context.sentence : context.prompt}
+                  </p>
+                )}
+              </>
+            )}
+            {(!context || !cloze || revealed) && (
+              <p
+                lang="ja"
+                className="font-serif text-4xl font-medium tracking-wide text-foreground"
+              >
+                {currentWord.lemma}
+              </p>
+            )}
             {currentWord.reading &&
               currentWord.reading !== currentWord.lemma &&
               (revealed || showReadingHint ? (

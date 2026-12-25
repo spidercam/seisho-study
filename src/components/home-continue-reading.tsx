@@ -12,23 +12,34 @@ import {
   type ReadingPlanId,
   readActivePlanId,
   readCompletedChapters,
+  readSavedWords,
 } from "@/hooks/use-study-library";
 import { type BookName, chapterPath, verseHash } from "@/lib/chapter";
+import { isCardDue } from "@/lib/flashcards";
 import { computePlanProgress, getReadingPlan } from "@/lib/reading-plans";
-
 export function HomeContinueReading({
   verseCounts,
 }: {
   verseCounts: Record<BookName, number[]>;
 }) {
+  const [due, setDue] = useState(0);
   const [recent, setRecent] = useState<RecentPassage[]>([]);
   const [completedChapters, setCompletedChapters] = useState<string[]>([]);
   const [activePlanId, setActivePlanId] = useState<ReadingPlanId>("john");
 
   useEffect(() => {
     setRecent(readRecentPassages());
+    const refresh = () =>
+      setDue(readSavedWords().filter((w) => isCardDue(w.srs)).length);
+    refresh();
+    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(refresh, 60000);
     setCompletedChapters(readCompletedChapters());
     setActivePlanId(readActivePlanId());
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
+    };
   }, []);
 
   const planSummary = useMemo(() => {
@@ -42,7 +53,7 @@ export function HomeContinueReading({
     return { plan, progress };
   }, [activePlanId, completedChapters, verseCounts]);
 
-  if (recent.length === 0 && !planSummary) {
+  if (recent.length === 0 && !planSummary && !due) {
     return null;
   }
 
@@ -54,6 +65,17 @@ export function HomeContinueReading({
       aria-label="Continue reading"
       className="mx-auto mt-8 max-w-xl space-y-2.5"
     >
+      {due > 0 && (
+        <Link
+          href={
+            (latest ? chapterPath(latest.book, latest.chapter) : "/1/") +
+            "#review"
+          }
+          className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm font-medium text-primary"
+        >
+          Review vocabulary · {due} due <ArrowRight aria-hidden />
+        </Link>
+      )}
       {latest && (
         <Link
           href={

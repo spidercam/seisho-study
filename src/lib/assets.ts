@@ -197,3 +197,28 @@ export function loadNtReadingsSearch(): Promise<SearchJaBookTuple[]> {
   }
   return ntReadingsSearchPromise;
 }
+
+export type WordIndex = [
+  lemma: string,
+  dictionaryReading: string,
+  spelling: string,
+  reading: string,
+  references: number[],
+][];
+const wordIndexes = new Map<string, Promise<WordIndex>>();
+export function loadWordIndex(bucket: string) {
+  let pending = wordIndexes.get(bucket);
+  if (!pending) {
+    pending = fetch(assetUrl(`/data/search/words-${bucket}.json`))
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not load concordance");
+        return response.json() as Promise<WordIndex>;
+      })
+      .catch((error) => {
+        wordIndexes.delete(bucket);
+        throw error;
+      });
+    wordIndexes.set(bucket, pending);
+  }
+  return pending;
+}

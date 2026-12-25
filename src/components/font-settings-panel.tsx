@@ -2,6 +2,7 @@
 
 import type * as React from "react";
 import { SCRIPTURE_SIZES, type ScriptureFace } from "@/components/font-size";
+import { FuriganaSelect } from "@/components/furigana-select";
 import { ReadingTheme } from "@/components/reading-theme";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,8 @@ export function FontSettingsPanel({
   face,
   onFace,
   showFurigana,
+  unknownOnly,
+  onUnknownOnly,
   onToggleFurigana,
   showGlossHints,
   onToggleGlossHints,
@@ -40,6 +43,8 @@ export function FontSettingsPanel({
   face: ScriptureFace;
   onFace: (face: ScriptureFace) => void;
   showFurigana: boolean;
+  unknownOnly: boolean;
+  onUnknownOnly: () => void;
   onToggleFurigana: () => void;
   showGlossHints: boolean;
   onToggleGlossHints: () => void;
@@ -174,11 +179,11 @@ export function FontSettingsPanel({
             onToggle={onToggleVerticalMode}
           />
           {hasStudyAids && hasFurigana && (
-            <SettingToggleRow
-              label="Furigana readings"
-              description="Show modern kana above kanji"
-              checked={showFurigana}
-              onToggle={onToggleFurigana}
+            <FuriganaSelect
+              showFurigana={showFurigana}
+              unknownOnly={unknownOnly}
+              onToggleFurigana={onToggleFurigana}
+              onUnknownOnly={onUnknownOnly}
             />
           )}
           {hasStudyAids && (

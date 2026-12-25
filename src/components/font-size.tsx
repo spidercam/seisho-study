@@ -31,6 +31,8 @@ export function FontSettings(props: {
   face: ScriptureFace;
   onFace: (face: ScriptureFace) => void;
   showFurigana: boolean;
+  unknownOnly: boolean;
+  onUnknownOnly: () => void;
   onToggleFurigana: () => void;
   showGlossHints: boolean;
   onToggleGlossHints: () => void;

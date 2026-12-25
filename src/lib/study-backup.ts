@@ -16,6 +16,7 @@ import {
 
 export type StudyBackupPayload = {
   version: 1;
+  knownWords: string[];
   exportedAt: string;
   bookmarks: VerseBookmark[];
   savedWords: SavedWord[];
@@ -150,6 +151,14 @@ export function parseStudyBackup(jsonText: string): StudyBackupPayload {
             verse: item.verse,
             savedAt:
               typeof item.savedAt === "number" ? item.savedAt : Date.now(),
+            ...(item.context &&
+            typeof item.context.sentence === "string" &&
+            typeof item.context.prompt === "string"
+              ? { context: item.context }
+              : {}),
+            ...(["kougo", "taisho", "meiji"].includes(item.edition ?? "")
+              ? { edition: item.edition }
+              : {}),
             ...(srs ? { srs } : {}),
           };
         })
@@ -171,6 +180,9 @@ export function parseStudyBackup(jsonText: string): StudyBackupPayload {
           book: item.book,
           chapter: item.chapter,
           verse: item.verse,
+          ...(isPositiveInt(item.end) && item.end > item.verse
+            ? { end: item.end }
+            : {}),
           text: item.text.trim(),
           ...(typeof item.snippet === "string"
             ? { snippet: item.snippet }
@@ -224,6 +236,9 @@ export function parseStudyBackup(jsonText: string): StudyBackupPayload {
       typeof obj.exportedAt === "string"
         ? obj.exportedAt
         : new Date().toISOString(),
+    knownWords: Array.isArray(obj.knownWords)
+      ? obj.knownWords.filter((w) => typeof w === "string")
+      : [],
     bookmarks,
     savedWords,
     notes,
@@ -233,8 +248,13 @@ export function parseStudyBackup(jsonText: string): StudyBackupPayload {
   };
 }
 
-function verseKey(item: { book: BookName; chapter: number; verse: number }) {
-  return `${item.book}:${item.chapter}:${item.verse}`;
+function verseKey(item: {
+  end?: number;
+  book: BookName;
+  chapter: number;
+  verse: number;
+}) {
+  return `${item.book}:${item.chapter}:${item.verse}:${item.end ?? ""}`;
 }
 
 export function mergeStudyBackup(
@@ -244,6 +264,7 @@ export function mergeStudyBackup(
 ): Omit<StudyBackupPayload, "version" | "exportedAt"> {
   if (mode === "replace") {
     return {
+      knownWords: incoming.knownWords,
       bookmarks: incoming.bookmarks,
       savedWords: incoming.savedWords,
       notes: incoming.notes,
@@ -292,6 +313,7 @@ export function mergeStudyBackup(
   );
 
   return {
+    knownWords: [...new Set([...current.knownWords, ...incoming.knownWords])],
     bookmarks: [...bookmarkMap.values()].sort((a, b) => b.savedAt - a.savedAt),
     savedWords: [...wordMap.values()].sort((a, b) => b.savedAt - a.savedAt),
     notes: [...noteMap.values()].sort((a, b) => b.updatedAt - a.updatedAt),

@@ -28,9 +28,21 @@ Choose **KJV** (the default) or **BSB** above the verses. Use the **Parallel** b
 | `p` | Show or hide English |
 | `f` | Show or hide furigana |
 
+### Studying passages
+
+In a gloss, **Concordance** finds annotated words by dictionary headword and reading. Switch to **Same spelling** for the written form or **Same reading** for the pronunciation. Readings default to the dictionary reading where the text lacks one. Change the edition in search to compare 言 and 道 in John 1. Editing the search field returns to full-text search.
+
+Dotted underlines identify eight classical grammar patterns, including なりき and ざりき. Tap one for a breakdown and a modern Japanese equivalent. These are pattern-based study aids. The surrounding sentence determines the intended sense.
+
+Choose **Mark as known** on a word with furigana, then select **Unknown words only** in reading settings. Tap the word again to undo the mark. Vocabulary cards are separate. **Fill in the blank** hides matching words in the verse you saved. The homepage links directly to due cards. Older cards try to recover the verse from the default edition, then Meiji if needed. Backups include known words, card context and passage notes.
+
+### Sharing a passage
+
+Open the **+** menu beside the first verse and choose **Select passage**. Set the last verse with **Through**. Copy Japanese, English, or both, copy a range link such as `/3/#v16-18`, highlight the selection, or save one note for the whole range. Selections stay within a chapter. A passage note and a single-verse note can share the same starting verse.
+
 ### Sharing a verse
 
-Click a verse number or choose a verse in the passage menu to update the address, or click the copy icon beside a verse number to copy the passage text and permalink. Scrolling and the `j` / `k` shortcuts update the header without changing the verse in the URL.
+Click a verse number or choose a verse in the passage menu to update the address, or choose **Copy verse and link** from the verse menu to copy the passage text and permalink. Scrolling and the `j` / `k` shortcuts update the header without changing the verse in the URL.
 
 Paths are relative to the site root. The homepage uses `/`. John 1 uses `/1/`, and later chapters of John use numeric paths such as [`/3/#v16`](https://www.seishostudy.org/3/#v16) (named paths like `/john/3/` also resolve with canonical links to the numeric URLs). Other books use lowercase, hyphenated names, as in [`/1-corinthians/13/`](https://www.seishostudy.org/1-corinthians/13/). For the Meiji edition, add `?ed=meiji` before the verse fragment, as in [Mark 16:20](https://www.seishostudy.org/mark/16/?ed=meiji#v20).
 

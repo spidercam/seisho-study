@@ -33,6 +33,15 @@ export type {
 };
 
 const BOOKMARKS_KEY = "seisho-study-bookmarks-v1";
+const KNOWN_KEY = "seisho-known-words-v1";
+function readKnown() {
+  try {
+    const words = JSON.parse(localStorage.getItem(KNOWN_KEY) ?? "[]");
+    if (Array.isArray(words))
+      return words.filter((w): w is string => typeof w === "string");
+  } catch {}
+  return [];
+}
 const VOCAB_KEY = "seisho-study-vocab-v1";
 const NOTES_KEY = "seisho-study-notes-v1";
 const HIGHLIGHTS_KEY = "seisho-study-highlights-v1";
@@ -83,7 +92,7 @@ export function readBookmarks(): VerseBookmark[] {
   }
 }
 
-function readSavedWords(): SavedWord[] {
+export function readSavedWords(): SavedWord[] {
   try {
     const raw = localStorage.getItem(VOCAB_KEY);
     if (!raw) return [];
@@ -192,6 +201,13 @@ function writeStorage(key: string, value: unknown) {
 }
 
 export function useStudyLibrary() {
+  const [known, setKnown] = useState(new Set<string>());
+  const toggleKnown = useCallback((word: string) => {
+    const next = new Set(readKnown());
+    if (next.has(word)) next.delete(word);
+    else next.add(word);
+    writeStorage(KNOWN_KEY, [...next]);
+  }, []);
   const [bookmarks, setBookmarks] = useState<VerseBookmark[]>([]);
   const [savedWords, setSavedWords] = useState<SavedWord[]>([]);
   const [notes, setNotes] = useState<VerseNote[]>([]);
@@ -201,6 +217,7 @@ export function useStudyLibrary() {
 
   useEffect(() => {
     const sync = () => {
+      setKnown(new Set(readKnown()));
       setBookmarks(readBookmarks());
       setSavedWords(readSavedWords());
       setNotes(readNotes());
@@ -250,7 +267,10 @@ export function useStudyLibrary() {
     (
       key: string,
       gloss: Gloss,
-      context: { book: BookName; chapter: number; verse: number },
+      context: Pick<
+        SavedWord,
+        "book" | "chapter" | "verse" | "context" | "edition"
+      >,
     ) => {
       const current = readSavedWords();
       const exists = current.some((word) => word.key === key);
@@ -265,6 +285,8 @@ export function useStudyLibrary() {
               senses: gloss.senses,
               source: gloss.source,
               note: gloss.note,
+              context: context.context,
+              edition: context.edition,
               book: context.book,
               chapter: context.chapter,
               verse: context.verse,
@@ -298,12 +320,15 @@ export function useStudyLibrary() {
       chapter: number;
       verse: number;
       text: string;
+      end?: number;
       snippet?: string;
     }) => {
       const trimmed = entry.text.trim();
       const targetId = bookmarkId(entry.book, entry.chapter, entry.verse);
       const others = readNotes().filter(
-        (item) => bookmarkId(item.book, item.chapter, item.verse) !== targetId,
+        (item) =>
+          bookmarkId(item.book, item.chapter, item.verse) !== targetId ||
+          item.end !== entry.end,
       );
       if (!trimmed) {
         writeStorage(NOTES_KEY, others);
@@ -314,6 +339,7 @@ export function useStudyLibrary() {
           book: entry.book,
           chapter: entry.chapter,
           verse: entry.verse,
+          end: entry.end,
           text: trimmed,
           ...(entry.snippet ? { snippet: entry.snippet } : {}),
           updatedAt: Date.now(),
@@ -326,16 +352,48 @@ export function useStudyLibrary() {
   );
 
   const deleteNote = useCallback(
-    (book: BookName, chapter: number, verse: number) => {
+    (book: BookName, chapter: number, verse: number, end?: number) => {
       const targetId = bookmarkId(book, chapter, verse);
       const next = readNotes().filter(
-        (item) => bookmarkId(item.book, item.chapter, item.verse) !== targetId,
+        (item) =>
+          bookmarkId(item.book, item.chapter, item.verse) !== targetId ||
+          item.end !== end,
       );
       writeStorage(NOTES_KEY, next);
     },
     [],
   );
 
+  const highlightRange = useCallback(
+    (
+      book: BookName,
+      chapter: number,
+      verses: { verse: number; snippet: string }[],
+      color: HighlightColor | null,
+    ) => {
+      const selected = new Set(verses.map((v) => v.verse));
+      const rest = readHighlights().filter(
+        (v) =>
+          v.book !== book || v.chapter !== chapter || !selected.has(v.verse),
+      );
+      writeStorage(
+        HIGHLIGHTS_KEY,
+        color
+          ? [
+              ...verses.map((v) => ({
+                ...v,
+                book,
+                chapter,
+                color,
+                savedAt: Date.now(),
+              })),
+              ...rest,
+            ]
+          : rest,
+      );
+    },
+    [],
+  );
   const setHighlight = useCallback(
     (entry: {
       book: BookName;
@@ -387,6 +445,7 @@ export function useStudyLibrary() {
 
   const exportBackupJson = useCallback(() => {
     return exportStudyBackup({
+      knownWords: readKnown(),
       bookmarks: readBookmarks(),
       savedWords: readSavedWords(),
       notes: readNotes(),
@@ -401,6 +460,7 @@ export function useStudyLibrary() {
       const incoming = parseStudyBackup(jsonText);
       const merged = mergeStudyBackup(
         {
+          knownWords: readKnown(),
           bookmarks: readBookmarks(),
           savedWords: readSavedWords(),
           notes: readNotes(),
@@ -412,6 +472,7 @@ export function useStudyLibrary() {
         mode,
       );
       try {
+        localStorage.setItem(KNOWN_KEY, JSON.stringify(merged.knownWords));
         localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(merged.bookmarks));
         localStorage.setItem(VOCAB_KEY, JSON.stringify(merged.savedWords));
         localStorage.setItem(NOTES_KEY, JSON.stringify(merged.notes));
@@ -437,6 +498,8 @@ export function useStudyLibrary() {
   );
 
   return {
+    known,
+    toggleKnown,
     bookmarks,
     savedWords,
     notes,
@@ -450,6 +513,7 @@ export function useStudyLibrary() {
     reviewSavedWord,
     saveNote,
     deleteNote,
+    highlightRange,
     setHighlight,
     toggleChapterComplete,
     setActivePlan,

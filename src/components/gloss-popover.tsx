@@ -39,6 +39,8 @@ export function GlossPopover({
   error,
   fontFace,
   isSaved,
+  known,
+  onKnown,
   onToggleSave,
   onFindOccurrences,
   onRetry,
@@ -50,6 +52,8 @@ export function GlossPopover({
   error: boolean;
   fontFace: ScriptureFace;
   isSaved?: boolean;
+  known?: boolean;
+  onKnown?: () => void;
   onToggleSave?: () => void;
   onFindOccurrences?: (term: string) => void;
   onRetry: () => void;
@@ -107,6 +111,8 @@ export function GlossPopover({
             ruby={active?.ruby}
             fontFace={fontFace}
             isSaved={isSaved}
+            known={known}
+            onKnown={onKnown}
             onToggleSave={onToggleSave}
             onFindOccurrences={onFindOccurrences}
           />
@@ -159,6 +165,8 @@ function GlossCard({
   ruby,
   fontFace,
   isSaved,
+  known,
+  onKnown,
   onToggleSave,
   onFindOccurrences,
 }: {
@@ -166,6 +174,8 @@ function GlossCard({
   ruby?: string;
   fontFace: ScriptureFace;
   isSaved?: boolean;
+  known?: boolean;
+  onKnown?: () => void;
   onToggleSave?: () => void;
   onFindOccurrences?: (term: string) => void;
 }) {
@@ -221,7 +231,7 @@ function GlossCard({
           )}
         </div>
 
-        <div className="flex items-baseline gap-2.5 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
           <PopoverTitle
             className={cn(japaneseFont, "text-2xl leading-tight font-medium")}
             lang="ja"
@@ -236,6 +246,16 @@ function GlossCard({
               {gloss.reading}
             </PopoverDescription>
           ) : null}
+          {onKnown && (
+            <button
+              type="button"
+              className="ml-auto shrink-0 rounded-md border px-2 py-0.5 text-[0.7rem] font-medium text-primary hover:bg-muted"
+              aria-pressed={known}
+              onClick={onKnown}
+            >
+              {known ? "Known · Undo" : "Mark as known"}
+            </button>
+          )}
         </div>
 
         {ruby && ruby !== gloss.reading ? (

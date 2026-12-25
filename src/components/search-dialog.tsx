@@ -15,6 +15,7 @@ import { HighlightedText } from "@/components/highlighted-text";
 import { SearchResultsSkeleton } from "@/components/search-results-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import japaneseNames from "@/data/japanese-book-names.json";
+import type { Concordance, MatchMode } from "@/hooks/use-scripture-search";
 import {
   type SearchHit,
   useScriptureSearch,
@@ -29,7 +30,6 @@ import {
   verseHash,
 } from "@/lib/chapter";
 import { cn } from "@/lib/utils";
-
 export function SearchDialog({
   open,
   onClose,
@@ -39,6 +39,7 @@ export function SearchDialog({
   preferMeiji,
   activeTranslation,
   initialQuery,
+  word,
   onSelectVerse,
 }: {
   open: boolean;
@@ -49,9 +50,12 @@ export function SearchDialog({
   preferMeiji: boolean;
   activeTranslation: Translation;
   initialQuery?: string;
+  word?: Concordance;
   onSelectVerse: (verse: number) => void;
 }) {
   const router = useRouter();
+  const [mode, setMode] = useState<MatchMode>("word");
+  const [edited, setEdited] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -84,6 +88,8 @@ export function SearchDialog({
     showMore,
   } = useScriptureSearch({
     enabled: open,
+    concordance: edited ? undefined : word,
+    mode,
     initialTranslation: activeTranslation,
     initialJaEdition: preferMeiji ? "meiji" : "taisho",
   });
@@ -91,6 +97,8 @@ export function SearchDialog({
   // Sync default search filters to the reader's active translation/edition on open
   useEffect(() => {
     if (open) {
+      setEdited(false);
+      setMode("word");
       setSearchTranslation(activeTranslation);
       setSearchJaEdition(preferMeiji ? "meiji" : "taisho");
       if (initialQuery !== undefined) {
@@ -225,7 +233,10 @@ export function SearchDialog({
               ref={inputRef}
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setEdited(true);
+                setQuery(event.target.value);
+              }}
               onKeyDown={handleInputKeyDown}
               placeholder={`Jump to verse (John 3:16, 創世記 1:1) or search Japanese / ${searchTranslation}…`}
               aria-label="Search Japanese or English scripture"
@@ -240,6 +251,35 @@ export function SearchDialog({
             </Dialog.Close>
           </div>
 
+          {word && !edited && (
+            <div
+              role="group"
+              aria-label="Concordance match"
+              className="flex flex-wrap gap-1 px-3 py-2 text-xs"
+            >
+              {(["word", "spelling", "reading"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  className="study-chip"
+                  onClick={() => {
+                    setMode(m);
+                    setQuery(m === "word" ? word.lemma : word[m]);
+                    setActiveIndex(0);
+                  }}
+                >
+                  Same {m}
+                </button>
+              ))}
+              <span
+                className="self-center px-1 text-muted-foreground"
+                lang="ja"
+              >
+                {word.spelling} · {word.reading}
+              </span>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/35 px-3.5 py-2 text-xs sm:px-4">
             <div className="flex flex-wrap items-center gap-2">
               <div
@@ -575,7 +615,13 @@ export function SearchDialog({
                           >
                             <HighlightedText
                               text={hit.ja}
-                              terms={hit.matchedIn === "ja" ? searchTerms : []}
+                              terms={
+                                hit.matchedWord
+                                  ? [hit.matchedWord]
+                                  : hit.matchedIn === "ja"
+                                    ? searchTerms
+                                    : []
+                              }
                             />
                           </p>
                           {hit.readingMatch && (
