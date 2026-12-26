@@ -163,8 +163,16 @@ export function useActiveVerse({
     [setActiveVerseImperative, totalVerses],
   );
 
+  const chapterKeyRef = useRef(`${book}:${chapterNumber}`);
+
   // Keep active row highlighted when edition DOM changes or mounts
   useLayoutEffect(() => {
+    const nextKey = `${book}:${chapterNumber}`;
+    if (chapterKeyRef.current !== nextKey) {
+      chapterKeyRef.current = nextKey;
+      setActiveVerseImperative(1);
+      return;
+    }
     setActiveVerseImperative(activeVerseRef.current);
   }, [book, chapterNumber, editionId, setActiveVerseImperative]);
 
@@ -175,6 +183,14 @@ export function useActiveVerse({
     ];
     if (!anchors.length) return;
 
+    const scrollMarginTop =
+      Math.ceil(
+        Number.parseFloat(getComputedStyle(anchors[0]).scrollMarginTop),
+      ) || 120;
+    const topMargin = Math.min(
+      scrollMarginTop,
+      Math.floor(window.innerHeight * 0.25),
+    );
     const visibleVerses = new Map<HTMLElement, number>();
     const observer = new IntersectionObserver(
       (entries) => {
@@ -203,7 +219,7 @@ export function useActiveVerse({
           if (Number.isInteger(best)) setActiveVerseImperative(best);
         }
       },
-      { rootMargin: "-14% 0px -72% 0px", threshold: 0 },
+      { rootMargin: `-${topMargin}px 0px -72% 0px`, threshold: 0 },
     );
 
     for (const el of anchors) observer.observe(el);

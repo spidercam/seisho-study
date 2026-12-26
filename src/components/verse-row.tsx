@@ -289,6 +289,7 @@ export const VerseRow = memo(function VerseRow({
         </span>
         <Menu.Portal>
           <Menu.Positioner
+            positionMethod="fixed"
             side="bottom"
             align="start"
             sideOffset={4}

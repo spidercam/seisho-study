@@ -447,7 +447,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
   useEffect(() => {
     let hashRaf = 0;
 
-    const syncFromLocation = () => {
+    const syncFromLocation = (fromHistory = false) => {
       const requestedEdition = new URLSearchParams(window.location.search).get(
         "ed",
       );
@@ -487,17 +487,19 @@ export function Reader({ data }: { data: ChapterPageData }) {
         }
       }
 
-      setActiveVerseImperative(1);
+      if (fromHistory) setActiveVerseImperative(1);
     };
+
+    const onHistoryChange = () => syncFromLocation(true);
 
     setActiveGloss(null);
     syncFromLocation();
-    window.addEventListener("popstate", syncFromLocation);
-    window.addEventListener("hashchange", syncFromLocation);
+    window.addEventListener("popstate", onHistoryChange);
+    window.addEventListener("hashchange", onHistoryChange);
     return () => {
       if (hashRaf) cancelAnimationFrame(hashRaf);
-      window.removeEventListener("popstate", syncFromLocation);
-      window.removeEventListener("hashchange", syncFromLocation);
+      window.removeEventListener("popstate", onHistoryChange);
+      window.removeEventListener("hashchange", onHistoryChange);
     };
   }, [
     book,
@@ -721,7 +723,10 @@ export function Reader({ data }: { data: ChapterPageData }) {
       if (
         event.isComposing ||
         (event.target instanceof Element &&
-          event.target.closest('[role="menu"]:not([data-ending-style])'))
+          event.target.closest('[role="menu"]:not([data-ending-style])')) ||
+        document.querySelector(
+          '[role="menu"][data-open]:not([data-ending-style])',
+        )
       )
         return;
 
