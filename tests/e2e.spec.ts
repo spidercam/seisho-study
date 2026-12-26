@@ -317,9 +317,10 @@ test.describe("Seisho Study reader E2E", () => {
       .boundingBox();
     expect(direction?.y).toEqual(ja?.y);
     expect(en?.y).toBeGreaterThan(ja?.y ?? 0);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(320);
+    // Vertical columns can take several frames to reflow after resizing.
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(320);
     await page.getByRole("button", { name: "Open reader menu" }).click();
     await page.getByRole("button", { name: "Dark", exact: true }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);

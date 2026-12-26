@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseKougo, tokenizeKougoText } from "../scripts/prepare-kougo.mjs";
 import { bookNames } from "../src/lib/chapter.ts";
 
 test("maps the Kōgo numbering exceptions without downloading scripture", () => {
-  const counts = JSON.parse(readFileSync("src/data/verse-counts.json", "utf8"));
+  // One verse per book is enough outside the numbering exceptions.
+  const counts = Object.fromEntries(bookNames.map((name) => [name, [1]]));
+  counts.Psalms = Array(49).fill(1);
+  counts.Numbers = [...Array(14).fill(1), 5];
+  counts["2 Corinthians"] = [...Array(12).fill(1), 14];
+  counts["3 John"] = [14];
+  counts.Revelation = [...Array(11).fill(1), 17];
   const lines = [];
   for (const [index, book] of bookNames.entries()) {
     counts[book].forEach((count, i) => {
@@ -47,8 +52,9 @@ test("maps the Kōgo numbering exceptions without downloading scripture", () => 
     "text 12:17",
     "text 12:18",
   ]);
+  // Drop both source rows that form Revelation 12:17.
   assert.throws(
-    () => parseKougo(lines.slice(0, -1).join("\n"), counts),
+    () => parseKougo(lines.slice(0, -2).join("\n"), counts),
     /Incomplete Kōgo chapter/,
   );
 });

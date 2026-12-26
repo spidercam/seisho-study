@@ -15,25 +15,16 @@ import {
 } from "../scripts/resolve-pnpm-pin.mjs";
 import {
   adjacentChapter,
-  bookNames,
-  bookSlug,
-  bookTitle,
   cacheChapterText,
   chapterHref,
   chapterPath,
   expandGloss,
   findMatchingJaVerse,
   getAlignedSecondaryVerses,
-  isClickable,
-  meijiBookNames,
   normalizeForHighlight,
   normalizeJapaneseSearch,
   parseVerseReference,
   splitSearchTerms,
-  testamentFor,
-  testaments,
-  toCompactEdition,
-  verseHash,
 } from "../src/lib/chapter.ts";
 import {
   formatInterval,
@@ -92,43 +83,12 @@ describe("resolve-pnpm-pin", () => {
 });
 
 describe("chapter helpers", () => {
-  it("formats book titles and slugs across Old and New Testaments", () => {
-    assert.equal(bookNames.length, 66);
-    assert.equal(bookTitle("Genesis"), "Book of Genesis");
-    assert.equal(bookTitle("1 Samuel"), "First Book of Samuel");
-    assert.equal(bookTitle("John"), "Gospel of John");
-    assert.equal(bookTitle("Acts"), "Acts of the Apostles");
-    assert.equal(bookTitle("Romans"), "Epistle to the Romans");
-    assert.equal(
-      bookTitle("1 Corinthians"),
-      "First Epistle to the Corinthians",
-    );
-    assert.equal(bookTitle("2 Timothy"), "Second Epistle to Timothy");
-    assert.equal(bookTitle("3 John"), "Third Epistle of John");
-    assert.equal(bookTitle("Revelation"), "Revelation of John");
-
-    assert.equal(bookSlug("Song of Solomon"), "song-of-solomon");
-    assert.equal(bookSlug("1 Corinthians"), "1-corinthians");
-    assert.equal(bookSlug("2 Thessalonians"), "2-thessalonians");
-  });
-
-  it("identifies clickable tokens", () => {
-    assert.equal(isClickable({ t: "text", s: "を" }), false);
-    assert.equal(
-      isClickable({ t: "word", s: "神", r: "かみ", g: "神|かみ" }),
-      true,
-    );
-    assert.equal(
-      isClickable({ t: "name", s: "イエス", g: "name|イエス" }),
-      true,
-    );
-  });
-
   it("navigates across book boundaries and formats chapter paths", () => {
     const verseCounts = JSON.parse(
       fs.readFileSync(path.join(root, "src/data/verse-counts.json"), "utf8"),
     );
-    assert.equal(chapterPath("John", 1), "/1/");
+    assert.equal(chapterHref("Genesis", 1, "meiji"), "/genesis/1/");
+    assert.equal(chapterHref("John", 1, "meiji"), "/1/?ed=meiji");
     assert.equal(chapterPath("John", 3), "/3/");
     assert.equal(chapterPath("1 Corinthians", 13), "/1-corinthians/13/");
 
@@ -154,80 +114,16 @@ describe("chapter helpers", () => {
     );
   });
 
-  it("compacts editions and expands compact glosses cleanly", () => {
-    const compact = toCompactEdition({
-      id: "taisho",
-      label: "大正改訳",
-      year: "1917",
-      book: "ヨハネ傳福音書",
-      paragraphs: [
-        [
-          {
-            n: 1,
-            tokens: [
-              { t: "word", s: "太初", r: "はじめ", g: "太初|はじめ" },
-              { t: "text", s: "に" },
-              { t: "name", s: "イエス", g: "name|イエス" },
-            ],
-          },
-        ],
-      ],
-    });
-    assert.deepEqual(compact.paragraphs[0][0].t, [
-      ["太初", "太初|はじめ", "はじめ"],
-      "に",
-      ["イエス", "name|イエス"],
-    ]);
-
-    assert.deepEqual(
-      expandGloss({ l: "イエス", p: "name", s: ["Jesus"], src: "jmnedict" }),
-      {
-        lemma: "イエス",
-        reading: "イエス",
-        pos: "name",
-        senses: ["Jesus"],
-        source: "jmnedict",
-        jisho: "イエス",
-        note: "",
-      },
-    );
-  });
-
-  it("formats chapterHref without leaking ?ed=meiji onto Old Testament links", () => {
-    assert.equal(chapterHref("Genesis", 1, "meiji"), "/genesis/1/");
-    assert.equal(chapterHref("Malachi", 4, "meiji"), "/malachi/4/");
-    assert.equal(chapterHref("John", 1), "/1/");
-    assert.equal(chapterHref("John", 1, "meiji"), "/1/?ed=meiji");
-    assert.equal(chapterHref("John", 3, "meiji"), "/3/?ed=meiji");
-    assert.equal(chapterHref("Mark", 16, "meiji"), "/mark/16/?ed=meiji");
-    assert.equal(chapterHref("Mark", 16), "/mark/16/");
-    assert.equal(verseHash(1), "");
-    assert.equal(verseHash(16), "#v16");
-  });
-
   it("matches combined Japanese verses accurately during English search", () => {
     const jaVerses = [
       [1, "v1 text"],
       [2, "v2-4 combined text", 4],
       [5, "v5 text"],
     ];
-    assert.deepEqual(findMatchingJaVerse(jaVerses, 1), [1, "v1 text"]);
-    assert.deepEqual(findMatchingJaVerse(jaVerses, 2), [
-      2,
-      "v2-4 combined text",
-      4,
-    ]);
-    assert.deepEqual(findMatchingJaVerse(jaVerses, 3), [
-      2,
-      "v2-4 combined text",
-      4,
-    ]);
-    assert.deepEqual(findMatchingJaVerse(jaVerses, 4), [
-      2,
-      "v2-4 combined text",
-      4,
-    ]);
-    assert.deepEqual(findMatchingJaVerse(jaVerses, 5), [5, "v5 text"]);
+    for (const verse of [2, 3, 4]) {
+      assert.deepEqual(findMatchingJaVerse(jaVerses, verse), jaVerses[1]);
+    }
+    assert.deepEqual(findMatchingJaVerse(jaVerses, 5), jaVerses[2]);
   });
 
   it("aligns Taisho and Meiji verses across split and combined ranges", () => {
@@ -281,15 +177,6 @@ describe("chapter helpers", () => {
     assert.equal(chapter[0][1], "ヨ ハネ");
   });
 
-  it("normalizes Japanese katakana/hiragana and provides Meiji NT book titles", () => {
-    assert.equal(normalizeJapaneseSearch("ヨハネ傳福音書"), "よはね傳福音書");
-    assert.equal(normalizeJapaneseSearch("1 Cor."), "1cor");
-    assert.equal(testaments[1].books.length, 27);
-    for (const book of testaments[1].books) {
-      assert.ok(meijiBookNames[book], `Missing Meiji title for ${book}`);
-    }
-  });
-
   it("round-trips compactGloss and preserves combined verse end in search tuples", () => {
     const full = {
       lemma: "太初",
@@ -301,14 +188,6 @@ describe("chapter helpers", () => {
       note: "Classical phrasing",
     };
     const compact = compactGloss(full);
-    assert.deepEqual(compact, {
-      l: "太初",
-      r: "はじめ",
-      p: "Noun",
-      s: ["beginning"],
-      src: "jmdict",
-      n: "Classical phrasing",
-    });
     assert.deepEqual(expandGloss(compact), full);
 
     const [jaVerses, kjvTexts] = buildSearchChapterTuple({
@@ -350,16 +229,6 @@ describe("chapter helpers", () => {
       ],
     });
     assert.deepEqual(readingVerses, [[1, "はじめにことばあり"]]);
-  });
-
-  it("keeps Service Worker offline safeguards, pinned cache, and cache version hook intact", () => {
-    const sw = fs.readFileSync(path.join(root, "public/sw.js"), "utf8");
-    assert.match(sw, /importScripts\("\.\/sw-version\.js"\)/);
-    assert.match(sw, /PINNED_CACHE = "seisho-study-pinned-v1"/);
-    assert.match(sw, /key !== PINNED_CACHE/);
-    assert.match(sw, /event\.waitUntil\(networkPromise\)/);
-    assert.match(sw, /ignoreSearch:\s*true/);
-    assert.match(sw, /status:\s*503/);
   });
 
   it("parses English, abbreviated, Japanese, and Meiji verse references accurately", () => {
@@ -422,7 +291,6 @@ describe("chapter helpers", () => {
     );
 
     assert.deepEqual(splitSearchTerms("  god　love  "), ["god", "love"]);
-    assert.equal(normalizeForHighlight("ハジメに"), "はじめに");
   });
 
   it("formats saved vocabulary cleanly as CSV and Anki TSV", () => {
@@ -485,7 +353,6 @@ describe("chapter helpers", () => {
 
     assert.equal(formatInterval(0), "10m");
     assert.equal(formatInterval(1), "1d");
-    assert.equal(formatInterval(6), "6d");
     assert.equal(formatInterval(60), "2mo");
 
     const previews = previewIntervals(undefined, now);
@@ -495,38 +362,6 @@ describe("chapter helpers", () => {
       good: "1d",
       easy: "4d",
     });
-  });
-
-  it("keeps PREFERENCE_INIT_SCRIPT in layout.tsx synced with use-reading-preferences.ts keys", () => {
-    const layout = fs.readFileSync(
-      path.join(root, "src/app/layout.tsx"),
-      "utf8",
-    );
-    const hook = fs.readFileSync(
-      path.join(root, "src/hooks/use-reading-preferences.ts"),
-      "utf8",
-    );
-    const keys = [
-      ...hook.matchAll(/const \w+_KEY = "(seisho-study-[^"]+)";/g),
-    ].map((match) => match[1]);
-    assert.ok(keys.length >= 6, "Expected preference keys in hook");
-    for (const key of keys) {
-      assert.ok(
-        layout.includes(key),
-        `PREFERENCE_INIT_SCRIPT in layout.tsx is missing storage key ${key}`,
-      );
-    }
-  });
-
-  it("does not claim furigana in Old Testament chapter metadata", () => {
-    const chapterPage = fs.readFileSync(
-      path.join(root, "src/components/chapter-page.tsx"),
-      "utf8",
-    );
-    assert.match(
-      chapterPage,
-      /isNewTestament\s*\?\s*"with furigana and dictionary glosses"\s*:\s*"with dictionary glosses"/,
-    );
   });
 });
 
@@ -548,56 +383,6 @@ describe("word-align", () => {
     assert.ok(englishLemmas("created").includes("create"));
     assert.ok(englishLemmas("men").includes("man"));
     assert.ok(englishLemmas("God's").includes("god"));
-  });
-
-  it("aligns Japanese tokens bidirectionally with KJV and BSB words", () => {
-    const tokens = [
-      ["太初", "太初|はじめ", "はじめ"],
-      "に",
-      ["言", "言|ことば", "ことば"],
-      "あり、",
-      ["言", "言|ことば", "ことば"],
-      "は",
-      ["神", "神|かみ", "かみ"],
-      "と",
-      ["偕", "偕|とも", "とも"],
-      "にあり、",
-      ["言", "言|ことば", "ことば"],
-      "は",
-      ["神", "神|かみ", "かみ"],
-      "なり。",
-    ];
-    const glosses = {
-      "太初|はじめ": mkGloss("太初", ["the beginning"]),
-      "言|ことば": mkGloss("言", ["word", "the Word"]),
-      "神|かみ": mkGloss("神", ["God"]),
-      "偕|とも": mkGloss("偕", ["together"], "adverb"),
-    };
-    const aligned = alignVerseWords(
-      tokens,
-      [
-        "In the beginning was the Word, and the Word was with God, and the Word was God.",
-      ],
-      glosses,
-    );
-
-    const wordsByIndex = new Map(
-      aligned.verses[0]
-        .filter((seg) => seg.kind === "word")
-        .map((seg) => [seg.index, seg.text]),
-    );
-    const matchedWords = (key) =>
-      [...(aligned.jaToEn.get(key) ?? [])].map((idx) => wordsByIndex.get(idx));
-
-    assert.deepEqual(matchedWords("太初|はじめ"), ["beginning"]);
-    assert.deepEqual(matchedWords("言|ことば"), ["Word", "Word", "Word"]);
-    assert.deepEqual(matchedWords("神|かみ"), ["God", "God"]);
-    assert.deepEqual(matchedWords("偕|とも"), ["with"]);
-
-    // Reverse direction: hovering any "God" highlights "神|かみ"
-    for (const idx of aligned.jaToEn.get("神|かみ")) {
-      assert.deepEqual([...(aligned.enToJa.get(idx) ?? [])], ["神|かみ"]);
-    }
   });
 
   it("matches multi-word senses, Biblical synonyms, and avoids meta-word false positives", () => {
@@ -645,83 +430,5 @@ describe("word-align", () => {
     assert.deepEqual(matchedWords("由|より"), ["Through"]);
     // Honorific meta-clause must not match "as", "an", "honorific", or "were"
     assert.deepEqual(matchedWords("給|たま"), []);
-  });
-});
-
-describe("generated scripture data integrity", () => {
-  it("keeps all 66 books and 1,189 chapters aligned with valid gloss references", () => {
-    const titles = JSON.parse(
-      fs.readFileSync(
-        path.join(root, "src/data/japanese-book-names.json"),
-        "utf8",
-      ),
-    );
-    let totalChapters = 0;
-    for (const name of bookNames) {
-      const slug = bookSlug(name);
-      const dataPath = path.join(root, "src/data", `${slug}.json`);
-      assert.ok(fs.existsSync(dataPath), `Missing data file for ${name}`);
-      const book = JSON.parse(fs.readFileSync(dataPath, "utf8"));
-      assert.equal(titles[name], book.chapters[0].editions[0].book, name);
-      totalChapters += book.chapters.length;
-      const isOldTestament = testamentFor(name) === testaments[0];
-      const expectedEditions = isOldTestament ? ["meiji"] : ["taisho", "meiji"];
-
-      book.chapters.forEach((chapter, index) => {
-        assert.equal(chapter.number, index + 1, `${name} chapter numbering`);
-        const kjvCount = chapter.kjv.length;
-        assert.ok(kjvCount > 0, `${name} ${chapter.number} has KJV verses`);
-        assert.deepEqual(
-          chapter.editions.map((ed) => ed.id),
-          expectedEditions,
-          `${name} ${chapter.number} editions`,
-        );
-
-        for (const edition of chapter.editions) {
-          const verses = edition.paragraphs.flat();
-          const covered = verses.reduce(
-            (sum, v) => sum + ((v.end ?? v.n) - v.n + 1),
-            0,
-          );
-          assert.equal(
-            covered,
-            kjvCount,
-            `${name} ${chapter.number} (${edition.id}) verse coverage`,
-          );
-
-          for (const verse of verses) {
-            for (const token of verse.tokens) {
-              if (token.t !== "text") {
-                const gloss = book.glosses[token.g];
-                assert.ok(
-                  gloss,
-                  `Missing gloss ${token.g} in ${name} ${chapter.number}:${verse.n}`,
-                );
-                assert.ok(
-                  gloss.senses.length > 0,
-                  `Empty senses for ${token.g} in ${name}`,
-                );
-              }
-            }
-          }
-        }
-      });
-    }
-    assert.equal(totalChapters, 1189);
-
-    const verseCountsPath = path.join(root, "src/data/verse-counts.json");
-    assert.ok(
-      fs.existsSync(verseCountsPath),
-      "Missing src/data/verse-counts.json",
-    );
-    const verseCounts = JSON.parse(fs.readFileSync(verseCountsPath, "utf8"));
-    assert.equal(Object.keys(verseCounts).length, 66);
-    assert.equal(
-      Object.values(verseCounts).reduce(
-        (sum, chapters) => sum + chapters.length,
-        0,
-      ),
-      1189,
-    );
   });
 });

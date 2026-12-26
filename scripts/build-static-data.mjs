@@ -146,7 +146,11 @@ function main() {
             for (const token of verse.tokens) {
               if (token.t === "text") continue;
               const entry = book.glosses[token.g];
-              if (!entry) continue;
+              if (!entry?.senses?.length) {
+                throw new Error(
+                  `Missing or empty gloss ${token.g} in ${name} ${chapter.number}:${verse.n}`,
+                );
+              }
               const fields = [
                 entry.lemma,
                 entry.reading || entry.lemma,
