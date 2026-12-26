@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { loadKougoTokenizer } from "../scripts/kougo-furigana.mjs";
 import { parseKougo, tokenizeKougoText } from "../scripts/prepare-kougo.mjs";
 import { bookNames } from "../src/lib/chapter.ts";
 
@@ -126,4 +127,61 @@ test("tokenizes Kōgo verses with longest-match glosses and book priority", () =
   ]);
   assert.deepEqual(chapterGlosses.言.s, ["word", "the Word"]);
   assert.deepEqual(chapterGlosses.神.s, ["God"]);
+});
+
+test("Kōgo ruby follows the verse while preserving text and gloss keys", async () => {
+  const tokenizer = await loadKougoTokenizer();
+  const entries = {
+    初: "はじめ",
+    言: "ことば",
+    神: "かみ",
+    主: "しゅ",
+    自: "みずから",
+    分: "わかつ",
+    見: "みる",
+    下: "した",
+    イエス: "イエス",
+    聖所: "せいじょ",
+    計: "はかる",
+    画: "え",
+    取: "とる",
+    出: "でる",
+  };
+  const globalDict = new Map(
+    Object.entries(entries).map(([lemma, reading]) => [
+      lemma,
+      { lemma, reading, senses: [], pos: "noun", source: "jmdict" },
+    ]),
+  );
+  const index = {
+    globalDict,
+    pattern: new RegExp([...globalDict.keys()].join("|"), "gu"),
+    tokenizer,
+  };
+  const text =
+    "初めに言があった。神は言われた。主イエスは自分で見て下さった。聖所の計画を取り出した。";
+  const glosses = {};
+  const tokens = tokenizeKougoText(text, "John", index, glosses);
+  assert.equal(
+    tokens.map((t) => (typeof t === "string" ? t : t[0])).join(""),
+    text,
+  );
+  assert.deepEqual(tokens.filter(Array.isArray), [
+    ["初", "初", "はじ"],
+    ["言", "言", "ことば"],
+    ["神", "神", "かみ"],
+    ["言", "言", "い"],
+    ["主", "主", "しゅ"],
+    ["イエス", "イエス"],
+    ["自", "自", "じ"],
+    ["分", "分", "ぶん"],
+    ["見", "見", "み"],
+    ["下", "下", "くだ"],
+    ["聖所", "聖所", "せいじょ"],
+    ["計", "計", "けい"],
+    ["画", "画", "かく"],
+    ["取", "取", "と"],
+    ["出", "出", "だ"],
+  ]);
+  assert.equal(glosses.言.r, "ことば");
 });

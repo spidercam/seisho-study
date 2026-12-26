@@ -20,11 +20,25 @@ test.describe("local Kōgo preview", () => {
     await page.goto(`${dev}/1/?ed=kougo#v3`);
     const kougo = page.getByRole("button", { name: /Colloquial Japanese/ });
     await expect(kougo).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("article ruby")).toHaveCount(0);
+    const verse = page.locator("#v1");
+    await expect(verse.locator("rt")).toHaveText([
+      "はじ",
+      "ことば",
+      "ことば",
+      "かみ",
+      "とも",
+      "ことば",
+      "かみ",
+    ]);
+    await expect(page.locator('#v6 [data-g="言"] rt')).toHaveText("い");
+    const firstReading = verse.locator("rt").first();
+    await expect(firstReading).toBeVisible();
+    await page.keyboard.press("f");
+    await expect(firstReading).toBeHidden();
+    await page.keyboard.press("f");
+    await expect(firstReading).toBeVisible();
     await expect(page.locator("article .gloss-token").first()).toBeVisible();
-    await expect(page.locator("article .ja-cell").first()).toContainText(
-      "初めに言があった",
-    );
+
     await page.getByRole("button", { name: "BSB", exact: true }).click();
     await expect(page.locator("article .english-cell").first()).toContainText(
       "In the beginning",
@@ -44,6 +58,7 @@ test.describe("local Kōgo preview", () => {
       .click();
     await page.getByRole("switch", { name: /Vertical Japanese/ }).click();
     await expect(page.locator("html")).toHaveAttribute("data-vertical", "true");
+    await expect(page.locator("article rt").first()).toBeVisible();
   });
   test("shows Psalm headings and combined verses on mobile", async ({
     page,
@@ -51,7 +66,19 @@ test.describe("local Kōgo preview", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`${dev}/psalms/23/`);
     await page.getByRole("button", { name: /Colloquial Japanese/ }).click();
-    await expect(page.getByText("ダビデの歌", { exact: true })).toBeVisible();
+    const title = page
+      .locator(".scripture-heading")
+      .filter({ hasText: "ダビデの歌" });
+    await expect(title.locator("rt")).toHaveText("うた");
+    await expect(page.locator("#v1 rt")).toHaveText([
+      "しゅ",
+      "ぼくしゃ",
+      "とぼ",
+    ]);
+    await page.keyboard.press("f");
+    await expect(title).toHaveText("ダビデの歌");
+    await expect(page.locator("#v1 rt").first()).toBeHidden();
+    await page.keyboard.press("f");
     await expect(page.locator("[data-verse-anchor]")).toHaveCount(6);
     await page.keyboard.press("e");
     await expect(page).toHaveURL(/\/psalms\/23\/$/);

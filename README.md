@@ -74,11 +74,11 @@ Keep both `.json.gz` and `.json` files in the export. Browsers with native gzip 
 
 ### Preview 口語訳 (1955) locally
 
-Run `pnpm prepare:kougo` once, add `NEXT_PUBLIC_ENABLE_KOUGO=true` to `.env.local`, then start or restart `pnpm dev`. Open [John 1](http://127.0.0.1:3847/1/?ed=kougo) or [Psalm 23](http://127.0.0.1:3847/psalms/23/?ed=kougo). Select **Kōgo** or press **e** to cycle editions. Remove the flag and restart to disable it.
+Run `pnpm prepare:kougo` to generate or refresh the readings, add `NEXT_PUBLIC_ENABLE_KOUGO=true` to `.env.local`, then start or restart `pnpm dev`. Open [John 1](http://127.0.0.1:3847/1/?ed=kougo) or [Psalm 23](http://127.0.0.1:3847/psalms/23/?ed=kougo). Select **Kōgo** or press **e** to cycle editions. Remove the flag and restart to disable it.
 
-The importer verifies the [eKotoba UTF-8 transcription](https://ekotoba.org/) against a pinned SHA-256 digest and checks all 66 books against the reader’s verse counts. It writes only to the ignored `.dev-data/kougo.json`. The development server includes the requested chapter in page data. Production builds skip the file even with the flag set.
+The importer verifies the [eKotoba UTF-8 transcription](https://ekotoba.org/) against a pinned SHA-256 digest and checks all 66 books against the reader’s verse counts. It caches the source and generated `kougo.json` under the ignored `.dev-data/` directory. The development server includes the requested chapter in page data. Production builds skip the file even with the flag set.
 
-This development preview supports English gloss popovers, bidirectional KJV/BSB word alignment, vertical reading and verse links. Furigana and full-text search remain limited to the existing editions. Verse anchors follow the reader’s English numbering. Notes explain the differences in 2 Corinthians 13, 3 John 1 and Revelation 12. Psalm headings numbered zero appear above the text. The repeated headings numbered 24:0 and 47:0 are assigned to Psalms 25 and 48 by source order.
+This development preview supports English gloss popovers, bidirectional KJV/BSB word alignment, vertical reading and verse links. Press **f** to toggle furigana or use the reading settings. The importer generates kana with Kuromoji and its IPADIC dictionary, biblical reading overrides and the existing glosses. These are automatic reading aids and may contain errors. Full-text search remains limited to the existing editions. Verse anchors follow the reader’s English numbering. Notes explain the differences in 2 Corinthians 13, 3 John 1 and Revelation 12. Psalm headings numbered zero appear above the text. The repeated headings numbered 24:0 and 47:0 are assigned to Psalms 25 and 48 by source order.
 
 With a production export and the preview server running, use `KOUGO_DEV_URL=http://127.0.0.1:3847 pnpm exec playwright test tests/kougo.spec.ts` to check both modes.
 

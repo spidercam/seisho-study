@@ -556,6 +556,7 @@ export type ChapterPageData = {
   edition: CompactEdition;
   preview?: CompactEdition & {
     heading?: string;
+    headingTokens?: CompactToken[];
     note?: string;
     glosses?: Record<string, CompactGloss>;
   };

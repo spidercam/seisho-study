@@ -1285,7 +1285,21 @@ export function Reader({ data }: { data: ChapterPageData }) {
                   {preview.note && <p>{preview.note}</p>}
                   {preview.heading && (
                     <p className="mt-3 scripture-heading" lang="ja">
-                      {preview.heading}
+                      {showFurigana && preview.headingTokens
+                        ? preview.headingTokens.map((token, index) => {
+                            if (typeof token === "string") return token;
+                            const [surface, key, reading] = token;
+                            return reading &&
+                              !(unknownOnly && known.has(key)) ? (
+                              <ruby key={index}>
+                                {surface}
+                                <rt>{reading}</rt>
+                              </ruby>
+                            ) : (
+                              surface
+                            );
+                          })
+                        : preview.heading}
                     </p>
                   )}
                 </div>

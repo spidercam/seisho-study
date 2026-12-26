@@ -3,6 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { bookNames, bookSlug } from "../src/lib/chapter.ts";
 
+import { addKougoReadings, loadKougoTokenizer } from "./kougo-furigana.mjs";
+
 const source = "https://ekotoba.org/data/Kougo1955_Japanese.txt";
 const digest =
   "dc146231c489d91d2e8c54b75557afeb592f130d3877e7353e7581f684e4e0be";
@@ -531,12 +533,18 @@ export async function buildKougoGlossIndex() {
 
   const surfaces = [...globalDict.keys()].sort((a, b) => b.length - a.length);
   const pattern = new RegExp(surfaces.map(escapeRegex).join("|"), "gu");
-  return { globalDict, bookDicts, pattern };
+  return {
+    globalDict,
+    bookDicts,
+    pattern,
+    tokenizer: await loadKougoTokenizer(),
+  };
 }
 
 export function tokenizeKougoText(text, book, glossIndex, chapterGlosses) {
   const localDict = glossIndex.bookDicts?.get(book);
   const tokens = [];
+  const spans = [];
   let cursor = 0;
   for (const match of text.matchAll(glossIndex.pattern)) {
     if (match.index > cursor) tokens.push(text.slice(cursor, match.index));
@@ -544,13 +552,16 @@ export function tokenizeKougoText(text, book, glossIndex, chapterGlosses) {
     const gloss = localDict?.get(surface) ?? glossIndex.globalDict.get(surface);
     if (gloss) {
       chapterGlosses[surface] ??= compactGloss(gloss);
-      tokens.push([surface, surface]);
+      const token = [surface, surface];
+      tokens.push(token);
+      spans.push({ token, start: match.index, gloss });
     } else {
       tokens.push(surface);
     }
     cursor = match.index + surface.length;
   }
   if (cursor < text.length) tokens.push(text.slice(cursor));
+  if (glossIndex.tokenizer) addKougoReadings(text, spans, glossIndex.tokenizer);
   return tokens;
 }
 
@@ -632,6 +643,14 @@ export function parseKougo(text, counts, glossIndex) {
         for (const verse of chapter.paragraphs[0]) {
           verse.t = verse.t.flatMap((part) =>
             tokenizeKougoText(part, book, glossIndex, chapterGlosses),
+          );
+        }
+        if (chapter.heading) {
+          chapter.headingTokens = tokenizeKougoText(
+            chapter.heading,
+            book,
+            glossIndex,
+            {},
           );
         }
         chapter.glosses = chapterGlosses;
