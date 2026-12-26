@@ -6,8 +6,10 @@ import {
   type BookName,
   bookPath,
   bookTitle,
+  type ChapterPageData,
   chapterPath,
   meijiBookNames,
+  modernJapaneseBookNames,
   testamentFor,
   testaments,
 } from "@/lib/chapter";
@@ -16,25 +18,70 @@ import {
   CREATOR_PERSON,
   JsonLd,
   OG_IMAGE,
+  SITE_MODIFIED,
   SITE_NAME,
 } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
+function truncateExcerpt(text: string, maxLen: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen - 1);
+  // For English text with spaces, avoid cutting mid-word
+  const lastSpace = sliced.lastIndexOf(" ");
+  if (lastSpace > maxLen * 0.6) {
+    return `${sliced.slice(0, lastSpace)}…`;
+  }
+  return `${sliced}…`;
+}
+
+function firstVerseExcerpts(data: ChapterPageData | undefined): {
+  ja: string;
+  en: string;
+} {
+  if (!data) return { ja: "", en: "" };
+  const firstJaVerse = data.edition.paragraphs[0]?.[0];
+  const jaText = firstJaVerse
+    ? firstJaVerse.t
+        .map((token) => (typeof token === "string" ? token : token[0]))
+        .join("")
+    : "";
+  const enText = data.kjv[0] ?? "";
+  return {
+    ja: jaText ? truncateExcerpt(jaText, 32) : "",
+    en: enText ? truncateExcerpt(enText, 64) : "",
+  };
+}
+
 export function chapterMetadata(book: BookName, chapter: string): Metadata {
+  const chapterNum = Number(chapter);
   const jaBook = getJapaneseBookTitle(book);
+  const modernJaBook = modernJapaneseBookNames[book];
   const meijiBook = meijiBookNames[book];
   const isNewTestament = testamentFor(book) === testaments[1];
-  const canonical = chapterPath(book, Number(chapter));
+  const canonical = chapterPath(book, chapterNum);
 
   const jaLabel = jaBook ? ` (${jaBook} ${chapter}章)` : "";
+  const modernNote =
+    modernJaBook && modernJaBook !== jaBook ? ` / ${modernJaBook}` : "";
   const editionsNote = isNewTestament
     ? "Taishō 1917 & Meiji 1880"
     : "Meiji 1887";
   const studyAidsNote = isNewTestament
-    ? "with furigana and dictionary glosses"
+    ? "with furigana & glosses"
     : "with dictionary glosses";
+
+  const excerpts = firstVerseExcerpts(getChapterPageData(book, chapterNum));
+  const excerptParts = [
+    excerpts.ja ? `「${excerpts.ja}」` : "",
+    excerpts.en ? `“${excerpts.en}”` : "",
+  ].filter(Boolean);
+  const excerptSuffix = excerptParts.length
+    ? ` ${excerptParts.join(" ")} —`
+    : "";
+
   const title = `${book} ${chapter}${jaLabel} — Classical Japanese & English Bible | ${SITE_NAME}`;
-  const description = `Read ${bookTitle(book)} ${chapter}${jaBook ? ` (${jaBook} 第${chapter}章)` : ""} in the classical Japanese Bible (${editionsNote}) verse by verse alongside the KJV or BSB ${studyAidsNote}.`;
+  const description = `Read ${bookTitle(book)} ${chapter}${jaBook ? ` (${jaBook} 第${chapter}章${modernNote})` : ""}:${excerptSuffix} classical Japanese Bible (${editionsNote}) alongside KJV/BSB ${studyAidsNote}.`;
 
   return buildMetadata({
     title,
@@ -45,6 +92,9 @@ export function chapterMetadata(book: BookName, chapter: string): Metadata {
       `${book} ${chapter}`,
       bookTitle(book),
       ...(jaBook ? [`${jaBook} ${chapter}章`, jaBook] : []),
+      ...(modernJaBook && modernJaBook !== jaBook
+        ? [`${modernJaBook} ${chapter}章`, modernJaBook]
+        : []),
       ...(meijiBook && meijiBook !== jaBook ? [meijiBook] : []),
       "classical Japanese Bible",
       "文語訳聖書",
@@ -60,13 +110,18 @@ export function renderChapter(book: BookName, chapter: string) {
   const canonical = chapterPath(book, data.chapterNumber);
   const fullUrl = `${SITE_URL}${canonical}`;
   const jaBook = data.edition.book;
+  const modernJaBook = modernJapaneseBookNames[book];
   const bookUrl = `${SITE_URL}${bookPath(book)}`;
+  const bookAlternateNames = [
+    ...(jaBook ? [jaBook] : []),
+    ...(modernJaBook && modernJaBook !== jaBook ? [modernJaBook] : []),
+  ];
   const graph: Record<string, unknown>[] = [];
 
   graph.push(
     {
-      "@type": "Article",
-      headline: `${bookTitle(book)} ${data.chapterNumber}${jaBook ? ` (${jaBook} ${data.chapterNumber}章)` : ""}`,
+      "@type": "WebPage",
+      name: `${bookTitle(book)} ${data.chapterNumber}${jaBook ? ` (${jaBook} ${data.chapterNumber}章)` : ""}`,
       alternativeHeadline: jaBook
         ? `${jaBook} 第${data.chapterNumber}章`
         : undefined,
@@ -75,12 +130,13 @@ export function renderChapter(book: BookName, chapter: string) {
       mainEntityOfPage: fullUrl,
       image: OG_IMAGE.url,
       inLanguage: ["ja", "en"],
-      author: CREATOR_PERSON,
+      dateModified: SITE_MODIFIED,
       creator: CREATOR_PERSON,
       isPartOf: {
         "@type": "Book",
         name: bookTitle(book),
-        alternateName: jaBook || undefined,
+        alternateName:
+          bookAlternateNames.length > 0 ? bookAlternateNames : undefined,
         url: bookUrl,
       },
       publisher: {

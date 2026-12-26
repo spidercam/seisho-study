@@ -1,7 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { chapterPath } from "@/lib/chapter";
+import { SITE_NAME } from "@/lib/seo";
 import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = {
+  title: `Page Not Found | ${SITE_NAME}`,
+  description:
+    "The requested scripture passage or page could not be found on Seisho Study.",
+  robots: {
+    index: false,
+    follow: true,
+  },
+};
 
 export default function NotFound() {
   return (

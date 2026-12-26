@@ -633,7 +633,7 @@ test("verse shortcuts move focus and the current verse together", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/john/1/");
+  await page.goto("/1/");
   const current = page.locator('.verse-mark[aria-current="location"]');
   await expect(current).toHaveText("1");
   for (const [key, verse] of [

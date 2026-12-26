@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SITE_URL, withBasePath } from "@/lib/site";
 
 export const SITE_NAME = "Seisho Study";
-export const SITE_MODIFIED = "2026-12-19";
+export const SITE_MODIFIED = new Date().toISOString().slice(0, 10);
 
 export const CREATOR_PERSON = {
   "@type": "Person",

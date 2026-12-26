@@ -15,7 +15,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const srcDataDir = path.join(root, "src/data");
 const publicDataDir = path.join(root, "public/data");
 const swVersionPath = path.join(root, "public/sw-version.js");
-const SW_SCHEMA_VERSION = "5";
+const SW_SCHEMA_VERSION = "6";
 
 export function compactGloss(gloss) {
   const out = {
@@ -37,9 +37,17 @@ export function extractEditionSearchVerses(edition) {
   });
 }
 
-export function extractEditionReadingVerses(edition) {
+export function extractEditionReadingVerses(edition, glosses) {
   return edition.paragraphs.flat().map((v) => {
-    const readingText = v.tokens.map((t) => t.r ?? t.s).join("");
+    const readingText = v.tokens
+      .map((t) => {
+        if (t.r) return t.r;
+        if (glosses && t.t !== "text") {
+          return glosses[t.g]?.reading || t.s;
+        }
+        return t.s;
+      })
+      .join("");
     return v.end !== undefined ? [v.n, readingText, v.end] : [v.n, readingText];
   });
 }
@@ -83,7 +91,7 @@ function main() {
   const searchBuckets = new Map();
   const concordance = new Map();
   const meijiNtSearch = [];
-  const ntReadingsSearch = [];
+  const readingsBuckets = new Map();
 
   for (let bookIndex = 0; bookIndex < bookNames.length; bookIndex++) {
     const name = bookNames[bookIndex];
@@ -186,9 +194,12 @@ function main() {
         meijiChapters.push(extractEditionSearchVerses(meiji));
       }
 
-      if (!isOldTestament) {
-        readingChapters.push(extractEditionReadingVerses(chapter.editions[0]));
-      }
+      readingChapters.push(
+        extractEditionReadingVerses(
+          chapter.editions[0],
+          isOldTestament ? book.glosses : undefined,
+        ),
+      );
 
       const [ja, kjv] = buildSearchChapterTuple(chapter);
       jaChapters.push(ja);
@@ -206,7 +217,8 @@ function main() {
       meijiNtSearch.push([bookIndex, meijiChapters]);
     }
     if (readingChapters.length > 0) {
-      ntReadingsSearch.push([bookIndex, readingChapters]);
+      if (!readingsBuckets.has(bucketKey)) readingsBuckets.set(bucketKey, []);
+      readingsBuckets.get(bucketKey).push([bookIndex, readingChapters]);
     }
   }
 
@@ -216,7 +228,9 @@ function main() {
     }
   }
   writeSearch("nt-meiji", meijiNtSearch);
-  writeSearch("nt-readings", ntReadingsSearch);
+  for (const [key, readings] of readingsBuckets) {
+    writeSearch(`${key}-readings`, readings);
+  }
   for (const [key, index] of concordance) {
     writeSearch(`words-${key}`, Array.from(index.values()));
   }

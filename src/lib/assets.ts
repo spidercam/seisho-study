@@ -106,9 +106,10 @@ export type WordIndex = [
 export type SearchBucketKey = "nt" | "ot1" | "ot2" | "ot3" | "ot4";
 export type EnglishFile = `${"kjv" | "bsb"}-${SearchBucketKey}`;
 export type JapaneseFile = `ja-${SearchBucketKey}` | "nt-meiji";
+export type ReadingFile = `${SearchBucketKey}-readings`;
 export type WordFile = `words-${SearchBucketKey | "nt-meiji"}`;
 export type SearchFiles = Record<EnglishFile, [number, string[][]][]> &
-  Record<JapaneseFile | "nt-readings", [number, SearchJaVerse[][]][]> &
+  Record<JapaneseFile | ReadingFile, [number, SearchJaVerse[][]][]> &
   Record<WordFile, WordIndex>;
 
 type FileName = keyof SearchFiles;

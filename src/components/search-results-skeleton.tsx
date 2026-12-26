@@ -28,7 +28,7 @@ export function SearchResultsSkeleton({
               </div>
               <div
                 className={
-                  compact
+                  compact || (!japanese && row === 1)
                     ? "flex h-lh items-center sm:hidden"
                     : "flex h-lh items-center"
                 }
@@ -47,11 +47,9 @@ export function SearchResultsSkeleton({
               </div>
               <div
                 className={
-                  japanese && !compact
+                  (japanese && !compact) || (!japanese && row === 1)
                     ? "flex h-lh items-center"
-                    : !japanese && !home && row === 1
-                      ? "flex h-lh items-center @min-[21rem]:hidden"
-                      : "flex h-lh items-center sm:hidden"
+                    : "flex h-lh items-center sm:hidden"
                 }
               >
                 <Skeleton className="h-3 w-3/5" />

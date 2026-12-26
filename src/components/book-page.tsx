@@ -16,6 +16,7 @@ import {
   bookTitle,
   chapterPath,
   meijiBookNames,
+  modernJapaneseBookNames,
   testamentFor,
   testaments,
 } from "@/lib/chapter";
@@ -24,12 +25,14 @@ import {
   CREATOR_PERSON,
   JsonLd,
   OG_IMAGE,
+  SITE_MODIFIED,
   SITE_NAME,
 } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 export function bookMetadata(book: BookName): Metadata {
   const jaBook = getJapaneseBookTitle(book);
+  const modernJaBook = modernJapaneseBookNames[book];
   const meijiBook = meijiBookNames[book];
   const isNewTestament = testamentFor(book) === testaments[1];
   const verseCounts = getVerseCounts();
@@ -37,6 +40,8 @@ export function bookMetadata(book: BookName): Metadata {
   const canonical = bookPath(book);
 
   const jaLabel = jaBook ? ` (${jaBook})` : "";
+  const modernNote =
+    modernJaBook && modernJaBook !== jaBook ? ` / ${modernJaBook}` : "";
   const editionsNote = isNewTestament
     ? "Taishō 1917 & Meiji 1880"
     : "Meiji 1887";
@@ -46,7 +51,7 @@ export function bookMetadata(book: BookName): Metadata {
   const chapterUnit = chapterCount === 1 ? "chapter" : "chapters";
 
   const title = `${bookTitle(book)}${jaLabel} — Classical Japanese & English Bible | ${SITE_NAME}`;
-  const description = `Browse all ${chapterCount} ${chapterUnit} of the ${bookTitle(book)}${jaLabel} in the classical Japanese Bible (${editionsNote}) alongside the KJV or BSB ${studyAidsNote}.`;
+  const description = `Browse all ${chapterCount} ${chapterUnit} of the ${bookTitle(book)}${jaBook ? ` (${jaBook}${modernNote})` : ""} in the classical Japanese Bible (${editionsNote}) alongside the KJV or BSB ${studyAidsNote}.`;
 
   return buildMetadata({
     title,
@@ -57,6 +62,9 @@ export function bookMetadata(book: BookName): Metadata {
       book,
       bookTitle(book),
       ...(jaBook ? [jaBook, `${jaBook} 文語訳`] : []),
+      ...(modernJaBook && modernJaBook !== jaBook
+        ? [modernJaBook, `${modernJaBook} 文語訳`]
+        : []),
       ...(meijiBook && meijiBook !== jaBook ? [meijiBook] : []),
       "classical Japanese Bible",
       "文語訳聖書",
@@ -73,10 +81,17 @@ export function renderBook(book: BookName) {
   const testament = testamentFor(book);
   const isNewTestament = testament === testaments[1];
   const jaBook = getJapaneseBookTitle(book);
+  const modernJaBook = modernJapaneseBookNames[book];
   const meijiBook = meijiBookNames[book];
   const fullTitle = bookTitle(book);
   const canonical = bookPath(book);
   const fullUrl = `${SITE_URL}${canonical}`;
+  const alternateNames = [
+    book,
+    ...(jaBook ? [jaBook] : []),
+    ...(modernJaBook && modernJaBook !== jaBook ? [modernJaBook] : []),
+    ...(meijiBook && meijiBook !== jaBook ? [meijiBook] : []),
+  ];
 
   const bookIndex = bookNames.indexOf(book);
   const prevBook = bookIndex > 0 ? bookNames[bookIndex - 1] : undefined;
@@ -91,19 +106,26 @@ export function renderBook(book: BookName) {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": ["CollectionPage", "Book"],
+        "@type": "CollectionPage",
         name: jaBook ? `${fullTitle} (${jaBook})` : fullTitle,
-        alternateName: [
-          book,
-          ...(jaBook ? [jaBook] : []),
-          ...(meijiBook && meijiBook !== jaBook ? [meijiBook] : []),
-        ],
+        alternateName: alternateNames,
         description: `Browse all ${chapterCount} ${chapterCount === 1 ? "chapter" : "chapters"} of the ${fullTitle} in the classical Japanese Bible alongside the King James Version or Berean Standard Bible.`,
         url: fullUrl,
         image: OG_IMAGE.url,
         inLanguage: ["ja", "en"],
-        author: CREATOR_PERSON,
+        dateModified: SITE_MODIFIED,
         creator: CREATOR_PERSON,
+        publisher: {
+          "@type": "Organization",
+          name: SITE_NAME,
+          url: `${SITE_URL}/`,
+        },
+        about: {
+          "@type": "Book",
+          name: fullTitle,
+          alternateName: alternateNames,
+          url: fullUrl,
+        },
         isPartOf: {
           "@type": "WebSite",
           name: SITE_NAME,

@@ -21,8 +21,10 @@ import {
   expandGloss,
   findMatchingJaVerse,
   getAlignedSecondaryVerses,
+  matchEnglishVerse,
   normalizeForHighlight,
   normalizeJapaneseSearch,
+  parseEnglishSearchQuery,
   parseVerseReference,
   splitSearchTerms,
 } from "../src/lib/chapter.ts";
@@ -173,8 +175,32 @@ describe("chapter helpers", () => {
     assert.deepEqual(first, ["よ はね"]);
     assert.equal(surfaces(chapter), first);
     assert.deepEqual(readings(chapter), ["よはね"]);
-    assert.deepEqual(surfaces([[1, "ヨハネ傳"]]), ["よはね傳"]);
+    assert.deepEqual(surfaces([[1, "ヨハネ傳"]]), ["よはね伝"]);
     assert.equal(chapter[0][1], "ヨ ハネ");
+  });
+
+  it("normalizes kyūjitai, historical kana, and full-width ASCII 1-to-1", () => {
+    const samples = [
+      ["天國に來る聖靈の聲", "天国に来る聖霊の声"],
+      ["惡を斷ち實を結ぶ", "悪を断ち実を結ぶ"],
+      ["禱と證と傳道と默示", "祈と証と伝道と黙示"],
+      ["ゐる・ゑひ", "いる・えひ"],
+      ["Ｊｏｈｎ　３：１６", "john　3:16"],
+    ];
+    for (const [input, expectedHighlight] of samples) {
+      const highlighted = normalizeForHighlight(input);
+      assert.equal(highlighted, expectedHighlight);
+      // 1-to-1 normalization must preserve string length for highlight indexing
+      assert.equal(highlighted.length, input.length);
+    }
+    assert.equal(
+      normalizeJapaneseSearch("天國に來る聖靈の聲"),
+      normalizeJapaneseSearch("天国に来る聖霊の声"),
+    );
+    assert.equal(
+      normalizeJapaneseSearch("ヨハネの默示録"),
+      normalizeJapaneseSearch("よはねの黙示録"),
+    );
   });
 
   it("round-trips compactGloss and preserves combined verse end in search tuples", () => {
@@ -229,6 +255,29 @@ describe("chapter helpers", () => {
       ],
     });
     assert.deepEqual(readingVerses, [[1, "はじめにことばあり"]]);
+
+    // OT reading extraction falls back to glosses when token.r is absent
+    const otReadingVerses = extractEditionReadingVerses(
+      {
+        paragraphs: [
+          [
+            {
+              n: 1,
+              tokens: [
+                { t: "word", s: "元始", g: "元始" },
+                { t: "text", s: "に" },
+                { t: "word", s: "神", g: "神" },
+              ],
+            },
+          ],
+        ],
+      },
+      {
+        元始: { reading: "はじめ" },
+        神: { reading: "かみ" },
+      },
+    );
+    assert.deepEqual(otReadingVerses, [[1, "はじめにかみ"]]);
   });
 
   it("parses English, abbreviated, Japanese, and Meiji verse references accurately", () => {
@@ -290,7 +339,134 @@ describe("chapter helpers", () => {
       null,
     );
 
+    // Modern / shinjitai Japanese aliases
+    assert.deepEqual(
+      parseVerseReference("マタイ伝 5:3", verseCounts, japaneseNames),
+      { book: "Matthew", chapter: 5, verse: 3 },
+    );
+    assert.deepEqual(
+      parseVerseReference("マタイによる福音書 5:3", verseCounts, japaneseNames),
+      { book: "Matthew", chapter: 5, verse: 3 },
+    );
+    assert.deepEqual(
+      parseVerseReference("ヨハネの黙示録 21:1", verseCounts, japaneseNames),
+      { book: "Revelation", chapter: 21, verse: 1 },
+    );
+    assert.deepEqual(
+      parseVerseReference("ローマ人への手紙 8:28", verseCounts, japaneseNames),
+      { book: "Romans", chapter: 8, verse: 28 },
+    );
+    assert.deepEqual(
+      parseVerseReference("コリント前書 13:4", verseCounts, japaneseNames),
+      { book: "1 Corinthians", chapter: 13, verse: 4 },
+    );
+    assert.deepEqual(
+      parseVerseReference("ペテロ後書 1:2", verseCounts, japaneseNames),
+      { book: "2 Peter", chapter: 1, verse: 2 },
+    );
+
+    // Japanese 章/節/篇 notation
+    assert.deepEqual(
+      parseVerseReference("創世記1章1節", verseCounts, japaneseNames),
+      { book: "Genesis", chapter: 1, verse: 1 },
+    );
+    assert.deepEqual(
+      parseVerseReference("ヨハネ3章16節", verseCounts, japaneseNames),
+      { book: "John", chapter: 3, verse: 16 },
+    );
+    assert.deepEqual(
+      parseVerseReference("詩篇23篇", verseCounts, japaneseNames),
+      { book: "Psalms", chapter: 23 },
+    );
+    assert.deepEqual(
+      parseVerseReference("創世記第1章1節", verseCounts, japaneseNames),
+      { book: "Genesis", chapter: 1, verse: 1 },
+    );
+
+    // Verse ranges -> navigate to starting verse
+    assert.deepEqual(
+      parseVerseReference("John 3:16-17", verseCounts, japaneseNames),
+      { book: "John", chapter: 3, verse: 16 },
+    );
+    assert.deepEqual(
+      parseVerseReference("John 3:16–18", verseCounts, japaneseNames),
+      { book: "John", chapter: 3, verse: 16 },
+    );
+    assert.deepEqual(
+      parseVerseReference("ヨハネ3章16-17節", verseCounts, japaneseNames),
+      { book: "John", chapter: 3, verse: 16 },
+    );
+
+    // Single-chapter books
+    assert.deepEqual(
+      parseVerseReference("Jude 4", verseCounts, japaneseNames),
+      { book: "Jude", chapter: 1, verse: 4 },
+    );
+    assert.deepEqual(
+      parseVerseReference("Philemon 6", verseCounts, japaneseNames),
+      { book: "Philemon", chapter: 1, verse: 6 },
+    );
+    assert.deepEqual(
+      parseVerseReference("Obadiah 3", verseCounts, japaneseNames),
+      { book: "Obadiah", chapter: 1, verse: 3 },
+    );
+    assert.deepEqual(
+      parseVerseReference("2 John 5", verseCounts, japaneseNames),
+      { book: "2 John", chapter: 1, verse: 5 },
+    );
+    assert.deepEqual(
+      parseVerseReference("3 John 4", verseCounts, japaneseNames),
+      { book: "3 John", chapter: 1, verse: 4 },
+    );
+    assert.deepEqual(
+      parseVerseReference("Jude 4-6", verseCounts, japaneseNames),
+      { book: "Jude", chapter: 1, verse: 4 },
+    );
+    assert.equal(
+      parseVerseReference("Jude 99", verseCounts, japaneseNames),
+      null,
+    );
+
     assert.deepEqual(splitSearchTerms("  god　love  "), ["god", "love"]);
+  });
+
+  it("matches English whole words and quoted phrases accurately", () => {
+    const sinQuery = parseEnglishSearchQuery("sin");
+    assert.equal(matchEnglishVerse("for all have sinned", sinQuery), 1);
+    assert.equal(
+      matchEnglishVerse("and thou shalt be a blessing", sinQuery),
+      1,
+    );
+    assert.equal(matchEnglishVerse("the wages of sin is death", sinQuery), 2);
+    assert.equal(matchEnglishVerse("in the beginning god", sinQuery), 0);
+
+    const sonQuery = parseEnglishSearchQuery("son");
+    assert.equal(matchEnglishVerse("respect of persons", sonQuery), 1);
+    assert.equal(matchEnglishVerse("in his season", sonQuery), 1);
+    assert.equal(
+      matchEnglishVerse("he gave his only begotten son,", sonQuery),
+      2,
+    );
+
+    const phraseQuery = parseEnglishSearchQuery('"in the beginning" god');
+    assert.deepEqual(phraseQuery.phrases, ["in the beginning"]);
+    assert.deepEqual(phraseQuery.words, ["god"]);
+    assert.deepEqual(phraseQuery.highlightTerms, ["in the beginning", "god"]);
+    assert.equal(
+      matchEnglishVerse(
+        "in the beginning god created the heaven and the earth.",
+        phraseQuery,
+      ),
+      2,
+    );
+    assert.equal(
+      matchEnglishVerse(
+        "in the beginning was the word, and the word was with god.",
+        phraseQuery,
+      ),
+      2,
+    );
+    assert.equal(matchEnglishVerse("beginning in the god", phraseQuery), 0);
   });
 
   it("formats saved vocabulary cleanly as CSV and Anki TSV", () => {

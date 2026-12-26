@@ -125,7 +125,7 @@ test("paging and book filters preserve search totals and keyboard selection", as
   const dialog = page.getByRole("dialog", { name: "Search scripture" });
   const input = dialog.getByRole("searchbox");
   await input.fill("light");
-  const all = dialog.getByRole("button", { name: "All (414)", exact: true });
+  const all = dialog.getByRole("button", { name: "All (235)", exact: true });
   await expect(all).toBeVisible();
   await dialog.getByRole("button", { name: "Show more matches" }).click();
   await expect(dialog.locator("#search-hit-119")).toHaveCount(1);
@@ -138,7 +138,7 @@ test("paging and book filters preserve search totals and keyboard selection", as
   await expect(dialog.locator("#search-hit-0")).toContainText("John 1:4");
   await expect(dialog.locator("#search-hit-16")).toHaveCount(0);
   await all.click();
-  await expect(dialog.locator("#search-hit-0")).toContainText("Matthew 3:16");
+  await expect(dialog.locator("#search-hit-0")).toContainText("Matthew 4:16");
 });
 
 test("full-text search downloads only the parallel chunks displayed", async ({
@@ -161,7 +161,7 @@ test("full-text search downloads only the parallel chunks displayed", async ({
   );
   expect(requests.sort()).toEqual(english);
   await input.fill("light");
-  await expect(dialog.locator("#search-hit-0")).toContainText("Matthew 3:16");
+  await expect(dialog.locator("#search-hit-0")).toContainText("Matthew 4:16");
   expect(requests).toEqual([...english, "ja-nt.json.gz"]);
   await dialog.getByRole("button", { name: /^Genesis \(/ }).click();
   await expect(dialog.locator("#search-hit-0")).toContainText("Genesis 1:3");
