@@ -101,6 +101,68 @@ function filterLibrary<
   });
 }
 
+const PAGE_SIZE = 25;
+
+function LibraryList<T>({
+  items,
+  label,
+  className,
+  children,
+}: {
+  items: T[];
+  label: string;
+  className: string;
+  children: (item: T) => React.ReactNode;
+}) {
+  const [page, setPage] = useState(1);
+  const list = useRef<HTMLDivElement>(null);
+  const pages = Math.ceil(items.length / PAGE_SIZE);
+  // Removing the last item on a page should reveal the preceding page.
+  const current = Math.min(page, pages);
+  const start = (current - 1) * PAGE_SIZE;
+
+  function goTo(next: number) {
+    setPage(next);
+    list.current?.scrollIntoView({ block: "start" });
+  }
+
+  return (
+    <div ref={list}>
+      {pages > 1 && (
+        <nav
+          aria-label={`${label} pagination`}
+          className="sticky -top-4 z-10 flex items-center justify-between gap-2 bg-popover py-2 text-xs"
+        >
+          <button
+            type="button"
+            disabled={current === 1}
+            onClick={() => goTo(current - 1)}
+            className="h-8 rounded-lg border border-border px-2 hover:bg-muted disabled:opacity-50"
+          >
+            Previous
+          </button>
+          <span role="status" className="text-center tabular-nums">
+            <span className="sr-only">{label} </span>
+            {start + 1}–{Math.min(start + PAGE_SIZE, items.length)} of{" "}
+            {items.length}
+          </span>
+          <button
+            type="button"
+            disabled={current === pages}
+            onClick={() => goTo(current + 1)}
+            className="h-8 rounded-lg border border-border px-2 hover:bg-muted disabled:opacity-50"
+          >
+            Next
+          </button>
+        </nav>
+      )}
+      <ul aria-label={label} className={className}>
+        {items.slice(start, start + PAGE_SIZE).map(children)}
+      </ul>
+    </div>
+  );
+}
+
 function LibraryFilter({
   value,
   onChange,
@@ -438,8 +500,13 @@ export function StudyLibraryDialog({
                       No matching bookmarks.
                     </p>
                   ) : (
-                    <ul className="space-y-1.5">
-                      {filteredBookmarks.map((item) => {
+                    <LibraryList
+                      key={bookmarkFilter}
+                      items={filteredBookmarks}
+                      label="Bookmarks"
+                      className="space-y-1.5"
+                    >
+                      {(item) => {
                         const isSameChapter =
                           item.book === currentBook &&
                           item.chapter === currentChapter;
@@ -502,8 +569,8 @@ export function StudyLibraryDialog({
                             </button>
                           </li>
                         );
-                      })}
-                    </ul>
+                      }}
+                    </LibraryList>
                   )}
                 </div>
               ))}
@@ -545,8 +612,13 @@ export function StudyLibraryDialog({
                           <h3 className="text-[0.7rem] font-semibold tracking-wide text-muted-foreground uppercase">
                             Personal Notes ({filteredNotes.length})
                           </h3>
-                          <ul className="space-y-2">
-                            {filteredNotes.map((item) => {
+                          <LibraryList
+                            key={notesFilter}
+                            items={filteredNotes}
+                            label="Notes"
+                            className="space-y-2"
+                          >
+                            {(item) => {
                               const hash = item.end
                                 ? `#v${item.verse}-${item.end}`
                                 : verseHash(item.verse);
@@ -620,8 +692,8 @@ export function StudyLibraryDialog({
                                   </button>
                                 </li>
                               );
-                            })}
-                          </ul>
+                            }}
+                          </LibraryList>
                         </div>
                       )}
 
@@ -630,8 +702,13 @@ export function StudyLibraryDialog({
                           <h3 className="text-[0.7rem] font-semibold tracking-wide text-muted-foreground uppercase">
                             Highlights ({filteredHighlights.length})
                           </h3>
-                          <ul className="space-y-1.5">
-                            {filteredHighlights.map((item) => {
+                          <LibraryList
+                            key={notesFilter}
+                            items={filteredHighlights}
+                            label="Highlights"
+                            className="space-y-1.5"
+                          >
+                            {(item) => {
                               const isSameChapter =
                                 item.book === currentBook &&
                                 item.chapter === currentChapter;
@@ -701,8 +778,8 @@ export function StudyLibraryDialog({
                                   </button>
                                 </li>
                               );
-                            })}
-                          </ul>
+                            }}
+                          </LibraryList>
                         </div>
                       )}
                     </>
@@ -796,8 +873,13 @@ export function StudyLibraryDialog({
                       No saved words match &ldquo;{vocabFilter}&rdquo;.
                     </p>
                   ) : (
-                    <ul className="space-y-2">
-                      {filteredWords.map((word) => {
+                    <LibraryList
+                      key={vocabFilter}
+                      items={filteredWords}
+                      label="Vocabulary"
+                      className="space-y-2"
+                    >
+                      {(word) => {
                         const isSameChapter =
                           word.book === currentBook &&
                           word.chapter === currentChapter;
@@ -863,8 +945,8 @@ export function StudyLibraryDialog({
                             </div>
                           </li>
                         );
-                      })}
-                    </ul>
+                      }}
+                    </LibraryList>
                   )}
                 </div>
               ))}

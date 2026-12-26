@@ -88,6 +88,12 @@ git diff --exit-code -- src/data/
 
 The CI build regenerates the chapters, checks font coverage and exports the static Next.js site to `out/`. The final check catches changes to tracked chapter files left by the build. Pushes to `master` run the [Pages workflow](.github/workflows/pages.yml), which sets `NEXT_PUBLIC_BASE_PATH` from GitHub Pages and publishes the export. Local development uses an empty base path.
 
+### Runtime measurements
+
+After `pnpm build`, start `node scripts/serve-out.mjs` and run `node scripts/benchmark-runtime.mjs` in a second terminal. Use the same machine and Chromium version for both runs, with other builds and tests stopped.
+
+The benchmark counts subresources and decoded route bytes for five seconds after page load, repeats Books at 3 Mbps with 150 ms latency, then checks a previously cached chapter offline. Fresh browser contexts isolate the synthetic bookmarks from your own library. Library timings run from the V keydown to the frame after rows appear. Compare the first open separately from the median of five reopens. The 5,000-bookmark case uses 4× CPU throttling.
+
 ## Maintaining the texts
 
 Edit the source files in `data/` and commit the regenerated books in `src/data/`. The server reads the full corpus at build time. Each page receives the available Japanese editions and both English translations for one chapter, the glosses used there and verse counts for the passage menu.

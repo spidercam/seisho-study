@@ -266,6 +266,7 @@ export function renderBook(book: BookName) {
                 <Link
                   key={ch}
                   href={chapterPath(book, ch)}
+                  prefetch={false}
                   className="group flex flex-col items-center justify-center rounded-lg border border-border/75 bg-card px-2 py-2.5 text-center transition-colors hover:border-primary/60 hover:bg-primary/5"
                 >
                   <span className="font-en-serif text-base font-medium tabular-nums text-foreground group-hover:text-primary">

@@ -139,6 +139,7 @@ export default function BooksIndexPage() {
                     <h3 className="font-en-serif text-lg leading-snug">
                       <Link
                         href={bookPath(book)}
+                        prefetch={false}
                         className="hover:text-primary hover:underline underline-offset-4"
                       >
                         {book}
@@ -163,6 +164,7 @@ export default function BooksIndexPage() {
                         <Link
                           key={ch}
                           href={chapterPath(book, ch)}
+                          prefetch={false}
                           className="inline-flex min-w-8 items-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center rounded border border-border/60 px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:bg-primary/5 hover:text-foreground"
                         >
                           {ch}

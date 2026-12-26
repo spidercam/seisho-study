@@ -137,3 +137,91 @@ test("backup keeps separate verse and passage notes and recovers old vocabulary 
   await library.getByRole("button", { name: "Fill in the blank" }).click();
   await expect(library).toContainText("太初に＿＿あり");
 });
+
+test("library pages bound each list, reset on search and recover after deletion", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const verses = Array.from({ length: 51 }, (_, i) => ({
+      book: "John",
+      chapter: 1,
+      verse: i + 1,
+      savedAt: 1700000000000 - i,
+    }));
+    localStorage.setItem("seisho-study-bookmarks-v1", JSON.stringify(verses));
+    localStorage.setItem(
+      "seisho-study-notes-v1",
+      JSON.stringify(
+        verses.map((v) => ({ ...v, text: "Note", updatedAt: v.savedAt })),
+      ),
+    );
+    localStorage.setItem(
+      "seisho-study-highlights-v1",
+      JSON.stringify(verses.map((v) => ({ ...v, color: "blue" }))),
+    );
+    localStorage.setItem(
+      "seisho-study-vocab-v1",
+      JSON.stringify(
+        verses.map((v) => ({
+          ...v,
+          key: String(v.verse),
+          pos: "noun",
+          note: "",
+          source: "jmdict",
+          lemma: `語${v.verse}`,
+          reading: "ご",
+          senses: ["word"],
+        })),
+      ),
+    );
+  });
+  await page.goto("/1/");
+  await page.keyboard.press("v");
+  const library = page.getByRole("dialog", { name: "Study library" });
+  const rows = (name: string) =>
+    library.getByRole("list", { name, exact: true }).getByRole("listitem");
+  const pager = (name: string) =>
+    library.getByRole("navigation", { name: `${name} pagination` });
+  const next = (name: string) =>
+    pager(name).getByRole("button", { name: "Next" });
+  await expect(rows("Bookmarks")).toHaveCount(25);
+  await next("Bookmarks").press("Enter");
+  await expect(pager("Bookmarks")).toContainText("26–50 of 51");
+  const search = library.getByLabel("Filter bookmarks");
+  await search.fill("John 1:51");
+  await expect(rows("Bookmarks")).toHaveCount(1);
+  await expect(rows("Bookmarks")).toContainText("John 1:51");
+  await search.clear();
+  await expect(pager("Bookmarks")).toContainText("1–25 of 51");
+  await next("Bookmarks").click();
+  await next("Bookmarks").click();
+  await expect(next("Bookmarks")).toBeDisabled();
+  await library
+    .getByRole("button", { name: "Remove bookmark John 1:51" })
+    .click();
+  await expect(pager("Bookmarks")).toContainText("26–50 of 50");
+  await pager("Bookmarks").getByRole("button", { name: "Previous" }).click();
+  await expect(pager("Bookmarks")).toContainText("1–25 of 50");
+
+  await library.getByRole("tab", { name: "Notes (102)" }).click();
+  await next("Notes").click();
+  await expect(pager("Highlights")).toContainText("1–25 of 51");
+  await next("Highlights").click();
+  await expect(rows("Notes")).toHaveCount(25);
+  await expect(rows("Highlights")).toHaveCount(25);
+  await library.getByLabel("Filter notes and highlights").fill("John");
+  for (const name of ["Notes", "Highlights"])
+    await expect(pager(name)).toContainText("1–25 of 51");
+
+  await library.getByRole("tab", { name: "Vocabulary (51)" }).click();
+  await expect(rows("Vocabulary")).toHaveCount(25);
+  const download = page.waitForEvent("download");
+  await library.getByRole("button", { name: "CSV" }).click();
+  let csv = "";
+  for await (const chunk of await (await download).createReadStream())
+    csv += chunk;
+  expect(csv).toContain("語51");
+  await next("Vocabulary").click();
+  await rows("Vocabulary").first().getByRole("link").click();
+  await expect(page).toHaveURL(/#v26$/);
+});
