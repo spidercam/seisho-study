@@ -3,23 +3,19 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import japaneseNames from "@/data/japanese-book-names.json";
 import {
-  loadBsbSearchBucket,
-  loadMeijiNtSearch,
-  loadNtReadingsSearch,
-  loadSearchBucket,
-  loadVerseCounts,
-  loadWordIndex,
-  type SearchBookTuple,
-  type SearchBsbBookTuple,
+  type EnglishFile,
+  type JapaneseFile,
+  loadSearchFile,
   type SearchBucketKey,
-  type SearchJaBookTuple,
-  type WordIndex,
+  type SearchFiles,
+  type WordFile,
 } from "@/lib/assets";
 import {
   type BookName,
   bookNames,
   cacheChapterText,
   findMatchingJaVerse,
+  meijiBookNames,
   normalizeForHighlight,
   normalizeJapaneseSearch,
   type ParsedReference,
@@ -52,10 +48,29 @@ export type SearchHit = {
   openInMeiji: boolean;
 };
 
+// Keep positions for the current query. Resolve parallel text only for
+// visible results, including English verses that share a Japanese verse.
+type BookMatches = {
+  book: BookName;
+  key: SearchBucketKey;
+  bookIndex: number;
+  positions: {
+    chapter: number;
+    offset: number;
+    matchedWord?: string;
+    readingMatch?: string;
+  }[];
+};
+
 const ALL_BUCKETS: SearchBucketKey[] = ["nt", "ot1", "ot2", "ot3", "ot4"];
 const NT_BUCKETS: SearchBucketKey[] = ["nt"];
 const OT_BUCKETS: SearchBucketKey[] = ["ot1", "ot2", "ot3", "ot4"];
 const RESULTS_PAGE_SIZE = 60;
+const japaneseBookInitials = new Set(
+  [...Object.values(japaneseNames), ...Object.values(meijiBookNames)].map(
+    (name) => normalizeJapaneseSearch(name[0]),
+  ),
+);
 
 const surfaceTexts = cacheChapterText<SearchJaVerse>(([, text]) =>
   normalizeForHighlight(text),
@@ -69,9 +84,56 @@ function hasJapanese(text: string): boolean {
   return /[\u3040-\u30ff\u3400-\u9fff\uF900-\uFAFF]/.test(text);
 }
 
-function indexName(key: SearchBucketKey, meiji: boolean) {
-  return key === "nt" && meiji ? "nt-meiji" : key;
+function japaneseFile(key: SearchBucketKey, meiji: boolean): JapaneseFile {
+  return key === "nt" && meiji ? "nt-meiji" : `ja-${key}`;
 }
+
+function englishFile(key: SearchBucketKey, bsb: boolean): EnglishFile {
+  return bsb ? `bsb-${key}` : `kjv-${key}`;
+}
+
+function wordFile(key: SearchBucketKey, meiji: boolean): WordFile {
+  return key === "nt" && meiji ? "words-nt-meiji" : `words-${key}`;
+}
+
+type FileName = keyof SearchFiles;
+
+function useSearchFiles(
+  names: FileName[],
+  enabled: boolean,
+  retryCount: number,
+) {
+  const [files, setFiles] = useState<Partial<SearchFiles>>({});
+  const [failed, setFailed] = useState<FileName[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    setFailed((previous) => (previous.length ? [] : previous));
+    for (const name of names) {
+      loadSearchFile(name).then(
+        (data) => {
+          if (active)
+            setFiles((prev) => (prev[name] ? prev : { ...prev, [name]: data }));
+        },
+        () => {
+          if (active) setFailed((prev) => [...prev, name]);
+        },
+      );
+    }
+    return () => {
+      active = false;
+    };
+  }, [names, enabled, retryCount]);
+  const loaded = names.filter((name) => files[name]).length;
+  return { files, loaded, failed };
+}
+
+function isJapaneseChapter(
+  verses: SearchJaVerse[] | string[],
+): verses is SearchJaVerse[] {
+  return Array.isArray(verses[0]);
+}
+
 function hasKana(text: string): boolean {
   return /[\u3040-\u30ff]/.test(text);
 }
@@ -82,14 +144,14 @@ export function useScriptureSearch({
   mode,
   initialTranslation = "KJV",
   initialJaEdition = "taisho",
-  initialVerseCounts = null,
+  verseCounts,
 }: {
   enabled: boolean;
   concordance?: Concordance;
   mode?: MatchMode;
   initialTranslation?: Translation;
   initialJaEdition?: SearchJaEdition;
-  initialVerseCounts?: Record<BookName, number[]> | null;
+  verseCounts: Record<BookName, number[]>;
 }) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
@@ -99,42 +161,22 @@ export function useScriptureSearch({
   const [searchJaEdition, setSearchJaEdition] =
     useState<SearchJaEdition>(initialJaEdition);
 
-  const [buckets, setBuckets] = useState<
-    Partial<Record<SearchBucketKey, SearchBookTuple[]>>
-  >({});
-  const [bsbBuckets, setBsbBuckets] = useState<
-    Partial<Record<SearchBucketKey, SearchBsbBookTuple[]>>
-  >({});
-  const [meijiNtBooks, setMeijiNtBooks] = useState<SearchJaBookTuple[] | null>(
-    null,
-  );
-  const [ntReadingBooks, setNtReadingBooks] = useState<
-    SearchJaBookTuple[] | null
-  >(null);
-
-  const [loadError, setLoadError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [resultLimit, setResultLimit] = useState(RESULTS_PAGE_SIZE);
-  const [verseCounts, setVerseCounts] = useState<Record<
-    BookName,
-    number[]
-  > | null>(initialVerseCounts);
-
-  useEffect(() => {
-    if (!enabled || verseCounts) return;
-    loadVerseCounts()
-      .then(setVerseCounts)
-      .catch(() => {});
-  }, [enabled, verseCounts]);
-
   const requiredBuckets =
     scope === "nt" ? NT_BUCKETS : scope === "ot" ? OT_BUCKETS : ALL_BUCKETS;
   const trimmedQuery = query.trim();
-  const deferredQuery = useDeferredValue(trimmedQuery);
+  const referenceJump = useMemo<ParsedReference | null>(() => {
+    if (!trimmedQuery || concordance) return null;
+    return parseVerseReference(trimmedQuery, verseCounts, japaneseNames);
+  }, [trimmedQuery, verseCounts, concordance]);
+
+  const searchable =
+    !referenceJump && (trimmedQuery.length >= 2 || hasJapanese(trimmedQuery));
+  const deferredQuery = useDeferredValue(searchable ? trimmedQuery : "");
   const isJaQuery = hasJapanese(deferredQuery);
   const needsMeijiNt = searchJaEdition === "meiji" && scope !== "ot";
   const needsBsb = searchTranslation === "BSB";
-  const [indexes, setIndexes] = useState<Record<string, WordIndex>>({});
   const needsWords = !!concordance;
   const needsReadings =
     !needsWords &&
@@ -143,137 +185,73 @@ export function useScriptureSearch({
     searchJaEdition === "taisho" &&
     scope !== "ot";
 
-  const referenceJump = useMemo<ParsedReference | null>(() => {
-    if (!trimmedQuery || !verseCounts) return null;
-    return parseVerseReference(trimmedQuery, verseCounts, japaneseNames);
-  }, [trimmedQuery, verseCounts]);
-
-  // Asset loaders cache successful and pending requests. Subscribe again when
-  // filters change so a late response can never leave a missing index skipped.
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    setLoadError(false);
-    const onError = () => {
-      if (active) setLoadError(true);
-    };
-
+  const primaryNames = useMemo(() => {
+    const names: FileName[] = [];
     for (const key of requiredBuckets) {
-      if (needsWords) {
-        const name = indexName(key, needsMeijiNt);
-        loadWordIndex(name).then((index) => {
-          if (active)
-            setIndexes((prev) =>
-              prev[name] ? prev : { ...prev, [name]: index },
-            );
-        }, onError);
-      }
-      loadSearchBucket(key).then((data) => {
-        if (active)
-          setBuckets((prev) => (prev[key] ? prev : { ...prev, [key]: data }));
-      }, onError);
-      if (needsBsb) {
-        loadBsbSearchBucket(key).then((data) => {
-          if (active)
-            setBsbBuckets((prev) =>
-              prev[key] ? prev : { ...prev, [key]: data },
-            );
-        }, onError);
-      }
+      names.push(
+        isJaQuery
+          ? japaneseFile(key, needsMeijiNt)
+          : englishFile(key, needsBsb),
+      );
+      if (needsWords) names.push(wordFile(key, needsMeijiNt));
     }
-    if (needsMeijiNt) {
-      loadMeijiNtSearch().then((data) => {
-        if (active) setMeijiNtBooks(data);
-      }, onError);
-    }
-    return () => {
-      active = false;
-    };
+    if (needsReadings) names.push("nt-readings");
+    return names;
   }, [
-    enabled,
     requiredBuckets,
-    needsWords,
-    needsBsb,
+    isJaQuery,
     needsMeijiNt,
-    retryCount,
+    needsBsb,
+    needsWords,
+    needsReadings,
   ]);
 
-  // Lazy-load NT furigana reading index only when the query contains kana
+  // Give someone typing a book name time to finish a reference before
+  // starting a corpus download. Ordinary text and warm searches
+  // don't need to wait. A trailing colon is an unfinished verse number.
+  const [started, setStarted] = useState(false);
+  const [settledQuery, setSettledQuery] = useState("");
+  const waitForReference =
+    enabled &&
+    searchable &&
+    !needsWords &&
+    !started &&
+    settledQuery !== trimmedQuery &&
+    (trimmedQuery.length === 1
+      ? japaneseBookInitials.has(normalizeJapaneseSearch(trimmedQuery))
+      : Boolean(
+          parseVerseReference(`${trimmedQuery} 1`, verseCounts, japaneseNames),
+        ));
   useEffect(() => {
-    if (!enabled || !needsReadings) return;
-    let active = true;
-
-    loadNtReadingsSearch()
-      .then((data) => {
-        if (active) setNtReadingBooks(data);
-      })
-      .catch(() => {
-        // Non-fatal: plain text search still works even if readings fail
-      });
-    return () => {
-      active = false;
-    };
-  }, [enabled, needsReadings, retryCount]);
-
-  const coreLoaded = requiredBuckets.filter((k) => Boolean(buckets[k])).length;
-  const bsbLoaded = needsBsb
-    ? requiredBuckets.filter((k) => Boolean(bsbBuckets[k])).length
-    : 0;
-  const totalExpected =
-    (needsWords ? requiredBuckets.length : 0) +
-    requiredBuckets.length +
-    (needsBsb ? requiredBuckets.length : 0) +
-    (needsMeijiNt ? 1 : 0);
-  const totalLoaded =
-    (needsWords
-      ? requiredBuckets.filter((k) => indexes[indexName(k, needsMeijiNt)])
-          .length
-      : 0) +
-    coreLoaded +
-    bsbLoaded +
-    (needsMeijiNt && meijiNtBooks ? 1 : 0);
-  const loading = enabled && !loadError && totalLoaded < totalExpected;
-
-  const meijiByBook = useMemo(() => {
-    if (!meijiNtBooks) return null;
-    return new Map(meijiNtBooks);
-  }, [meijiNtBooks]);
-
-  const readingsByBook = useMemo(() => {
-    if (!ntReadingBooks) return null;
-    return new Map(ntReadingBooks);
-  }, [ntReadingBooks]);
-
-  const bsbByBook = useMemo(() => {
-    const map = new Map<number, string[][]>();
-    for (const key of requiredBuckets) {
-      const books = bsbBuckets[key];
-      if (!books) continue;
-      for (const [bookIndex, chapters] of books) {
-        map.set(bookIndex, chapters);
-      }
-    }
-    return map;
-  }, [bsbBuckets, requiredBuckets]);
+    if (!waitForReference) return;
+    const timer = window.setTimeout(() => setSettledQuery(trimmedQuery), 250);
+    return () => window.clearTimeout(timer);
+  }, [waitForReference, trimmedQuery]);
+  const fetchIndexes =
+    enabled &&
+    searchable &&
+    !waitForReference &&
+    deferredQuery === trimmedQuery;
+  useEffect(() => {
+    if (fetchIndexes) setStarted(true);
+  }, [fetchIndexes]);
+  const primary = useSearchFiles(primaryNames, fetchIndexes, retryCount);
+  const { files, failed } = primary;
+  const readingsByBook = useMemo(
+    () => new Map(files["nt-readings"]),
+    [files["nt-readings"]],
+  );
 
   const searchTerms = useMemo(
     () => splitSearchTerms(deferredQuery),
     [deferredQuery],
   );
 
-  const { hits, truncated, totalMatches, bookBreakdown } = useMemo(() => {
-    if (!deferredQuery || searchTerms.length === 0) {
+  const { matchedBooks, totalMatches, bookBreakdown } = useMemo(() => {
+    const matchedBooks: BookMatches[] = [];
+    if (!searchable || !deferredQuery || searchTerms.length === 0) {
       return {
-        hits: [] as SearchHit[],
-        truncated: false,
-        totalMatches: 0,
-        bookBreakdown: [] as { book: BookName; count: number }[],
-      };
-    }
-    if (!isJaQuery && deferredQuery.length < 2) {
-      return {
-        hits: [] as SearchHit[],
-        truncated: false,
+        matchedBooks,
         totalMatches: 0,
         bookBreakdown: [] as { book: BookName; count: number }[],
       };
@@ -288,19 +266,28 @@ export function useScriptureSearch({
     const kanaNeedles = needsReadings
       ? searchTerms.map((term) => normalizeJapaneseSearch(term))
       : [];
-    const results: SearchHit[] = [];
-    let more = false;
     let total = 0;
     const bookCounts = new Map<BookName, number>();
 
     for (const key of requiredBuckets) {
-      const books = buckets[key];
-      if (!books || (needsBsb && !bsbBuckets[key])) continue;
-      if (key === "nt" && needsMeijiNt && !meijiByBook) continue;
+      const name = isJaQuery
+        ? japaneseFile(key, needsMeijiNt)
+        : englishFile(key, needsBsb);
+      const books = files[name];
+      // Only publish a settled prefix in display order. A faster OT response
+      // must not pull in translations for rows that NT hits will displace.
+      if (!books) {
+        if (failed.includes(name)) continue;
+        break;
+      }
       const matches = new Map<number, string>();
       if (concordance) {
-        const index = indexes[indexName(key, needsMeijiNt)];
-        if (!index) continue;
+        const words = wordFile(key, needsMeijiNt);
+        const index = files[words];
+        if (!index) {
+          if (failed.includes(words)) continue;
+          break;
+        }
         const reading = normalizeJapaneseSearch(concordance.reading);
         for (const [
           lemma,
@@ -321,36 +308,28 @@ export function useScriptureSearch({
       }
       for (const [bookIndex, chapters] of books) {
         const book = bookNames[bookIndex];
-        const isNt = key === "nt";
-        const meijiChapters =
-          isNt && searchJaEdition === "meiji"
-            ? meijiByBook?.get(bookIndex)
-            : undefined;
         const readingChapters =
-          isNt && needsReadings ? readingsByBook?.get(bookIndex) : undefined;
-        const bsbBookChapters = needsBsb ? bsbByBook.get(bookIndex) : undefined;
-        const matchesBookFilter = !bookFilter || book === bookFilter;
+          key === "nt" && needsReadings
+            ? readingsByBook.get(bookIndex)
+            : undefined;
+        const positions: BookMatches["positions"] = [];
 
         for (let chIdx = 0; chIdx < chapters.length; chIdx++) {
-          const [defaultJaVerses, kjvTexts] = chapters[chIdx];
-          const jaVerses = meijiChapters?.[chIdx] ?? defaultJaVerses;
-          const enTexts = bsbBookChapters?.[chIdx] ?? kjvTexts;
-          const readingVerses = readingChapters?.[chIdx];
-
-          if (isJaQuery) {
-            const surfaces = surfaceTexts(jaVerses);
+          const verses = chapters[chIdx];
+          if (!verses.length) continue;
+          if (isJapaneseChapter(verses)) {
+            const jaVerses = verses;
+            const readingVerses = readingChapters?.[chIdx];
+            const surfaces = concordance ? undefined : surfaceTexts(jaVerses);
             const readings = readingVerses && readingTexts(readingVerses);
             for (let vPos = 0; vPos < jaVerses.length; vPos++) {
-              const [verseNum, jaText, endVerse] = jaVerses[vPos];
-              const normalizedSurface = surfaces[vPos];
-              const matchedWord = matches.get(
-                (bookIndex * 1000 + chIdx + 1) * 1000 + verseNum,
-              );
-              const surfaceHit = concordance
-                ? !!matchedWord
-                : jaNeedles.every((needle) =>
-                    normalizedSurface.includes(needle),
-                  );
+              const verseNum = jaVerses[vPos][0];
+              const matchedWord =
+                concordance &&
+                matches.get((bookIndex * 1000 + chIdx + 1) * 1000 + verseNum);
+              const surfaceHit = surfaces
+                ? jaNeedles.every((needle) => surfaces[vPos].includes(needle))
+                : !!matchedWord;
               const reading = readings?.[vPos];
               const readingTextMatch =
                 !surfaceHit &&
@@ -361,58 +340,31 @@ export function useScriptureSearch({
                   : undefined;
 
               if (surfaceHit || readingTextMatch) {
-                total++;
-                bookCounts.set(book, (bookCounts.get(book) ?? 0) + 1);
-                if (matchesBookFilter) {
-                  if (results.length < resultLimit) {
-                    results.push({
-                      book,
-                      chapter: chIdx + 1,
-                      verse: verseNum,
-                      endVerse,
-                      ja: jaText,
-                      en: enTexts[verseNum - 1] ?? "",
-                      matchedWord,
-                      readingMatch: readingTextMatch,
-                      matchedIn: surfaceHit ? "ja" : "reading",
-                      openInMeiji: isNt && searchJaEdition === "meiji",
-                    });
-                  } else {
-                    more = true;
-                  }
-                }
+                positions.push({
+                  chapter: chIdx + 1,
+                  offset: vPos,
+                  matchedWord,
+                  readingMatch: readingTextMatch,
+                });
               }
             }
           } else {
+            const enTexts = verses;
             const lowercase = englishTexts(enTexts);
             for (let vIdx = 0; vIdx < enTexts.length; vIdx++) {
               const enText = enTexts[vIdx];
               if (!enText) continue;
               const lower = lowercase[vIdx];
               if (enNeedles.every((needle) => lower.includes(needle))) {
-                total++;
-                bookCounts.set(book, (bookCounts.get(book) ?? 0) + 1);
-                if (matchesBookFilter) {
-                  if (results.length < resultLimit) {
-                    const verseNum = vIdx + 1;
-                    const jaEntry = findMatchingJaVerse(jaVerses, verseNum);
-                    results.push({
-                      book,
-                      chapter: chIdx + 1,
-                      verse: verseNum,
-                      ja: jaEntry?.[1] ?? "",
-                      en: enText,
-                      matchedIn: "en",
-                      openInMeiji: isNt && searchJaEdition === "meiji",
-                    });
-                  } else {
-                    more = true;
-                  }
-                }
+                positions.push({ chapter: chIdx + 1, offset: vIdx });
               }
             }
           }
         }
+        if (!positions.length) continue;
+        total += positions.length;
+        bookCounts.set(book, positions.length);
+        matchedBooks.push({ book, key, bookIndex, positions });
       }
     }
 
@@ -423,31 +375,120 @@ export function useScriptureSearch({
     }
 
     return {
-      hits: results,
-      truncated: more,
+      matchedBooks,
       totalMatches: total,
       bookBreakdown: breakdown,
     };
   }, [
     concordance,
     mode,
-    indexes,
-    bookFilter,
-    bsbBuckets,
-    bsbByBook,
-    buckets,
+    files,
+    failed,
     deferredQuery,
     isJaQuery,
-    meijiByBook,
     needsBsb,
     needsMeijiNt,
     needsReadings,
     readingsByBook,
     requiredBuckets,
-    resultLimit,
-    searchJaEdition,
     searchTerms,
+    searchable,
   ]);
+
+  // Only the displayed page needs parallel text. Keep its loads separate
+  // from the match scan so pagination never rescans the corpus.
+  const page = useMemo(() => {
+    const groups = [];
+    const names = new Set<FileName>();
+    let remaining = resultLimit;
+    for (const group of matchedBooks) {
+      if (bookFilter && group.book !== bookFilter) continue;
+      if (!remaining) break;
+      const count = Math.min(remaining, group.positions.length);
+      groups.push({ group, count });
+      remaining -= count;
+      names.add(
+        isJaQuery
+          ? englishFile(group.key, needsBsb)
+          : japaneseFile(group.key, needsMeijiNt),
+      );
+    }
+    const total = bookFilter
+      ? (bookBreakdown.find((entry) => entry.book === bookFilter)?.count ?? 0)
+      : totalMatches;
+    return { groups, names: [...names], truncated: total > resultLimit };
+  }, [
+    matchedBooks,
+    bookFilter,
+    bookBreakdown,
+    totalMatches,
+    resultLimit,
+    isJaQuery,
+    needsBsb,
+    needsMeijiNt,
+  ]);
+
+  const parallel = useSearchFiles(page.names, fetchIndexes, retryCount);
+  const hits = useMemo(() => {
+    const results: SearchHit[] = [];
+    const japanese = isJaQuery ? files : parallel.files;
+    const english = isJaQuery ? parallel.files : files;
+    for (const {
+      group: { book, bookIndex, key, positions },
+      count,
+    } of page.groups) {
+      const ja = japanese[japaneseFile(key, needsMeijiNt)]?.find(
+        ([id]) => id === bookIndex,
+      )?.[1];
+      const en = english[englishFile(key, needsBsb)]?.find(
+        ([id]) => id === bookIndex,
+      )?.[1];
+      if (!ja || !en) break;
+      const openInMeiji = key === "nt" && needsMeijiNt;
+      for (let i = 0; i < count; i++) {
+        const { chapter, offset, matchedWord, readingMatch } = positions[i];
+        const jaVerses = ja[chapter - 1];
+        const enTexts = en[chapter - 1];
+        if (isJaQuery) {
+          const [verse, text, endVerse] = jaVerses[offset];
+          results.push({
+            book,
+            chapter,
+            verse,
+            endVerse,
+            ja: text,
+            en: enTexts[verse - 1] ?? "",
+            matchedWord,
+            readingMatch,
+            matchedIn: readingMatch ? "reading" : "ja",
+            openInMeiji,
+          });
+        } else {
+          const verse = offset + 1;
+          results.push({
+            book,
+            chapter,
+            verse,
+            ja: findMatchingJaVerse(jaVerses, verse)?.[1] ?? "",
+            en: enTexts[offset],
+            matchedIn: "en",
+            openInMeiji,
+          });
+        }
+      }
+    }
+    return results;
+  }, [page, files, parallel.files, isJaQuery, needsBsb, needsMeijiNt]);
+
+  const totalExpected = primaryNames.length + page.names.length;
+  const totalLoaded = primary.loaded + parallel.loaded;
+  const loadError =
+    fetchIndexes && (failed.length > 0 || parallel.failed.length > 0);
+  const loading =
+    enabled &&
+    searchable &&
+    !loadError &&
+    (!fetchIndexes || totalLoaded < totalExpected);
 
   useEffect(() => {
     setResultLimit(RESULTS_PAGE_SIZE);
@@ -474,7 +515,7 @@ export function useScriptureSearch({
     searchTerms,
     referenceJump,
     hits,
-    truncated,
+    truncated: page.truncated,
     totalMatches,
     bookBreakdown,
     loading,

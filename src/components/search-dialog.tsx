@@ -15,6 +15,7 @@ import { HighlightedText } from "@/components/highlighted-text";
 import { SearchResultsSkeleton } from "@/components/search-results-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import japaneseNames from "@/data/japanese-book-names.json";
+import verseCounts from "@/data/verse-counts.json";
 import type { Concordance, MatchMode } from "@/hooks/use-scripture-search";
 import {
   type SearchHit,
@@ -88,6 +89,7 @@ export function SearchDialog({
     showMore,
   } = useScriptureSearch({
     enabled: open,
+    verseCounts,
     concordance: edited ? undefined : word,
     mode,
     initialTranslation: activeTranslation,
@@ -119,7 +121,7 @@ export function SearchDialog({
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [query, scope, searchTranslation, searchJaEdition]);
+  }, [query, scope, searchTranslation, searchJaEdition, bookFilter, mode]);
 
   const navigateToReference = useCallback(
     (ref: ParsedReference) => {
@@ -173,7 +175,7 @@ export function SearchDialog({
     [currentBook, currentChapter, onClose, onSelectVerse, preferMeiji, router],
   );
 
-  const totalNavigable = hits.length + (referenceJump ? 1 : 0);
+  const totalNavigable = referenceJump ? 1 : hits.length;
 
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || totalNavigable === 0) return;
@@ -189,12 +191,11 @@ export function SearchDialog({
       listRef.current?.children[next]?.scrollIntoView({ block: "nearest" });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (referenceJump && activeIndex === 0) {
+      if (referenceJump) {
         navigateToReference(referenceJump);
         return;
       }
-      const hitIdx = referenceJump ? activeIndex - 1 : activeIndex;
-      const selected = hits[hitIdx];
+      const selected = hits[activeIndex];
       if (selected) navigateToHit(selected);
     }
   };
@@ -365,10 +366,17 @@ export function SearchDialog({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-muted-foreground tabular-nums">
-              {loadError ? (
+            <div
+              aria-live="polite"
+              aria-atomic="true"
+              aria-busy={loading}
+              className="flex items-center gap-2 text-muted-foreground tabular-nums"
+            >
+              {referenceJump ? (
+                <span>1 passage</span>
+              ) : loadError ? (
                 <>
-                  <span>Index failed</span>
+                  <span>Search incomplete</span>
                   <button
                     type="button"
                     onClick={retry}
@@ -396,7 +404,7 @@ export function SearchDialog({
             </div>
           </div>
 
-          {waitingForHits ? (
+          {waitingForHits && !bookBreakdown.length ? (
             <div className={breakdownClass} aria-hidden="true">
               {[1, 2, 3, 4, 5, 6].map((item) => (
                 <Skeleton
@@ -559,7 +567,6 @@ export function SearchDialog({
                   )}
 
                   {hits.map((hit, idx) => {
-                    const navIdx = referenceJump ? idx + 1 : idx;
                     const isSameChapter =
                       hit.book === currentBook &&
                       hit.chapter === currentChapter &&
@@ -567,7 +574,7 @@ export function SearchDialog({
                     const verseLabel = hit.endVerse
                       ? `${hit.verse}–${hit.endVerse}`
                       : String(hit.verse);
-                    const selected = navIdx === activeIndex;
+                    const selected = idx === activeIndex;
 
                     return (
                       <li
@@ -584,7 +591,7 @@ export function SearchDialog({
                           }
                           prefetch={false}
                           aria-current={selected ? "true" : undefined}
-                          onMouseEnter={() => setActiveIndex(navIdx)}
+                          onMouseEnter={() => setActiveIndex(idx)}
                           onNavigate={(event) => {
                             onClose();
                             if (isSameChapter) {

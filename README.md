@@ -66,6 +66,12 @@ Open [localhost:3847](http://localhost:3847/). The development server checks fon
 
 Local `pnpm dev`, `pnpm dev:lan` and `pnpm build` reuse generated assets when the source data, generators, Node version and generated files still match their saved hashes. Development can reuse a verified production build. Production never relies on a development run to verify generated chapters. Delete `.next/cache/scripture-*.sha256` to force preparation. CI always runs the generators, and every production build still runs the full Next.js export.
 
+### Search assets
+
+`pnpm static-data` generates separate Japanese, KJV and BSB files in `public/data/search/`. Each language has one New Testament file and four Old Testament files. A search loads the selected text for its scope, then fetches parallel text for the displayed results. Kana readings, Meiji New Testament text and concordance data load on demand. Direct passage jumps use local verse counts.
+
+Keep both `.json.gz` and `.json` files in the export. Browsers with native gzip decoding use the compressed files even on static hosts without HTTP compression. Other browsers use plain JSON. Offline searches depend on which text and parallel results have already been cached.
+
 ### Preview 口語訳 (1955) locally
 
 Run `pnpm prepare:kougo` once, add `NEXT_PUBLIC_ENABLE_KOUGO=true` to `.env.local`, then start or restart `pnpm dev`. Open [John 1](http://127.0.0.1:3847/1/?ed=kougo) or [Psalm 23](http://127.0.0.1:3847/psalms/23/?ed=kougo). Select **Kōgo** or press **e** to cycle editions. Remove the flag and restart to disable it.

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 import {
   bookNames,
   bookSlug,
@@ -14,7 +15,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const srcDataDir = path.join(root, "src/data");
 const publicDataDir = path.join(root, "public/data");
 const swVersionPath = path.join(root, "public/sw-version.js");
-const SW_SCHEMA_VERSION = "4";
+const SW_SCHEMA_VERSION = "5";
 
 export function compactGloss(gloss) {
   const out = {
@@ -55,6 +56,16 @@ function writeJson(filePath, value) {
   fs.writeFileSync(filePath, JSON.stringify(value));
 }
 
+// Static hosts may serve JSON without compression. Keep a plain copy for
+// browsers without native gzip decoding.
+function writeSearch(name, data) {
+  const file = path.join(publicDataDir, "search", `${name}.json`);
+  const json = JSON.stringify(data);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, json);
+  fs.writeFileSync(`${file}.gz`, gzipSync(json, { level: 9 }));
+}
+
 function main() {
   const bsbRaw = fs.readFileSync(path.join(root, "data/bsb.json"), "utf8");
   const bsb = JSON.parse(bsbRaw);
@@ -68,22 +79,8 @@ function main() {
 
   const verseCounts = {};
   const japaneseBookNames = {};
-  // Group search corpus into 5 manageable chunks (~300-700 KB gzipped each)
-  // so full-text search streams results progressively without one huge file.
-  const searchBuckets = {
-    nt: [],
-    ot1: [], // Pentateuch (Genesis - Deuteronomy)
-    ot2: [], // Historical (Joshua - Esther)
-    ot3: [], // Wisdom & Poetry (Job - Song of Solomon)
-    ot4: [], // Prophets (Isaiah - Malachi)
-  };
-  const bsbSearchBuckets = {
-    nt: [],
-    ot1: [],
-    ot2: [],
-    ot3: [],
-    ot4: [],
-  };
+  // Each language can be searched without downloading its parallel text.
+  const searchBuckets = new Map();
   const concordance = new Map();
   const meijiNtSearch = [];
   const ntReadingsSearch = [];
@@ -124,7 +121,8 @@ function main() {
           : bookIndex < 22
             ? "ot3"
             : "ot4";
-    const searchChapters = [];
+    const jaChapters = [];
+    const kjvChapters = [];
     const meijiChapters = [];
     const readingChapters = [];
 
@@ -192,12 +190,18 @@ function main() {
         readingChapters.push(extractEditionReadingVerses(chapter.editions[0]));
       }
 
-      // Search entry: [jaVerses, kjvTexts] where jaVerses is [verseNum, plainText, endVerse?][]
-      searchChapters.push(buildSearchChapterTuple(chapter));
+      const [ja, kjv] = buildSearchChapterTuple(chapter);
+      jaChapters.push(ja);
+      kjvChapters.push(kjv);
     }
 
-    searchBuckets[bucketKey].push([bookIndex, searchChapters]);
-    bsbSearchBuckets[bucketKey].push([bookIndex, bsbBook]);
+    if (!searchBuckets.has(bucketKey)) {
+      searchBuckets.set(bucketKey, { ja: [], kjv: [], bsb: [] });
+    }
+    const bucket = searchBuckets.get(bucketKey);
+    bucket.ja.push([bookIndex, jaChapters]);
+    bucket.kjv.push([bookIndex, kjvChapters]);
+    bucket.bsb.push([bookIndex, bsbBook]);
     if (meijiChapters.length > 0) {
       meijiNtSearch.push([bookIndex, meijiChapters]);
     }
@@ -206,23 +210,15 @@ function main() {
     }
   }
 
-  for (const [key, data] of Object.entries(searchBuckets)) {
-    writeJson(path.join(publicDataDir, "search", `${key}.json`), data);
+  for (const [key, bucket] of searchBuckets) {
+    for (const [language, books] of Object.entries(bucket)) {
+      writeSearch(`${language}-${key}`, books);
+    }
   }
-  for (const [key, data] of Object.entries(bsbSearchBuckets)) {
-    writeJson(path.join(publicDataDir, "search", `bsb-${key}.json`), data);
-  }
-  writeJson(path.join(publicDataDir, "search", "nt-meiji.json"), meijiNtSearch);
-  writeJson(
-    path.join(publicDataDir, "search", "nt-readings.json"),
-    ntReadingsSearch,
-  );
-
+  writeSearch("nt-meiji", meijiNtSearch);
+  writeSearch("nt-readings", ntReadingsSearch);
   for (const [key, index] of concordance) {
-    writeJson(
-      path.join(publicDataDir, "search", `words-${key}.json`),
-      Array.from(index.values()),
-    );
+    writeSearch(`words-${key}`, Array.from(index.values()));
   }
   // Stamp a deterministic cache version for public/sw.js so deploys cleanly
   // rotate caches whenever scripture data or search schemas change.

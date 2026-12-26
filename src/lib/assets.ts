@@ -95,109 +95,6 @@ export function loadVerseCounts(): Promise<Record<BookName, number[]>> {
   return verseCountsPromise;
 }
 
-export type SearchChapterTuple = [
-  jaVerses: SearchJaVerse[],
-  kjvTexts: string[],
-];
-export type SearchBookTuple = [
-  bookIndex: number,
-  chapters: SearchChapterTuple[],
-];
-export type SearchBsbBookTuple = [bookIndex: number, chapters: string[][]];
-export type SearchJaBookTuple = [
-  bookIndex: number,
-  chapters: SearchJaVerse[][],
-];
-export type SearchBucketKey = "nt" | "ot1" | "ot2" | "ot3" | "ot4";
-
-const searchBucketCache = new Map<
-  SearchBucketKey,
-  Promise<SearchBookTuple[]>
->();
-const bsbSearchBucketCache = new Map<
-  SearchBucketKey,
-  Promise<SearchBsbBookTuple[]>
->();
-let meijiNtSearchPromise: Promise<SearchJaBookTuple[]> | undefined;
-let ntReadingsSearchPromise: Promise<SearchJaBookTuple[]> | undefined;
-
-export function loadSearchBucket(
-  bucket: SearchBucketKey,
-): Promise<SearchBookTuple[]> {
-  let pending = searchBucketCache.get(bucket);
-  if (!pending) {
-    pending = fetch(assetUrl(`/data/search/${bucket}.json`))
-      .then((res) => {
-        if (!res.ok)
-          throw new Error(`Failed to load search index (${res.status})`);
-        return res.json() as Promise<SearchBookTuple[]>;
-      })
-      .catch((error) => {
-        searchBucketCache.delete(bucket);
-        throw error;
-      });
-    searchBucketCache.set(bucket, pending);
-  }
-  return pending;
-}
-
-export function loadBsbSearchBucket(
-  bucket: SearchBucketKey,
-): Promise<SearchBsbBookTuple[]> {
-  let pending = bsbSearchBucketCache.get(bucket);
-  if (!pending) {
-    pending = fetch(assetUrl(`/data/search/bsb-${bucket}.json`))
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Failed to load BSB search index (${res.status})`);
-        }
-        return res.json() as Promise<SearchBsbBookTuple[]>;
-      })
-      .catch((error) => {
-        bsbSearchBucketCache.delete(bucket);
-        throw error;
-      });
-    bsbSearchBucketCache.set(bucket, pending);
-  }
-  return pending;
-}
-
-export function loadMeijiNtSearch(): Promise<SearchJaBookTuple[]> {
-  if (!meijiNtSearchPromise) {
-    meijiNtSearchPromise = fetch(assetUrl("/data/search/nt-meiji.json"))
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(
-            `Failed to load Meiji NT search index (${res.status})`,
-          );
-        }
-        return res.json() as Promise<SearchJaBookTuple[]>;
-      })
-      .catch((error) => {
-        meijiNtSearchPromise = undefined;
-        throw error;
-      });
-  }
-  return meijiNtSearchPromise;
-}
-
-export function loadNtReadingsSearch(): Promise<SearchJaBookTuple[]> {
-  if (!ntReadingsSearchPromise) {
-    ntReadingsSearchPromise = fetch(assetUrl("/data/search/nt-readings.json"))
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Failed to load kana reading index (${res.status})`);
-        }
-        return res.json() as Promise<SearchJaBookTuple[]>;
-      })
-      .catch((error) => {
-        ntReadingsSearchPromise = undefined;
-        throw error;
-      });
-  }
-  return ntReadingsSearchPromise;
-}
-
 export type WordIndex = [
   lemma: string,
   dictionaryReading: string,
@@ -205,20 +102,46 @@ export type WordIndex = [
   reading: string,
   references: number[],
 ][];
-const wordIndexes = new Map<string, Promise<WordIndex>>();
-export function loadWordIndex(bucket: string) {
-  let pending = wordIndexes.get(bucket);
-  if (!pending) {
-    pending = fetch(assetUrl(`/data/search/words-${bucket}.json`))
-      .then((response) => {
-        if (!response.ok) throw new Error("Could not load concordance");
-        return response.json() as Promise<WordIndex>;
-      })
-      .catch((error) => {
-        wordIndexes.delete(bucket);
-        throw error;
-      });
-    wordIndexes.set(bucket, pending);
-  }
+
+export type SearchBucketKey = "nt" | "ot1" | "ot2" | "ot3" | "ot4";
+export type EnglishFile = `${"kjv" | "bsb"}-${SearchBucketKey}`;
+export type JapaneseFile = `ja-${SearchBucketKey}` | "nt-meiji";
+export type WordFile = `words-${SearchBucketKey | "nt-meiji"}`;
+export type SearchFiles = Record<EnglishFile, [number, string[][]][]> &
+  Record<JapaneseFile | "nt-readings", [number, SearchJaVerse[][]][]> &
+  Record<WordFile, WordIndex>;
+
+type FileName = keyof SearchFiles;
+const searchCache: Partial<{ [K in FileName]: Promise<SearchFiles[K]> }> = {};
+
+async function fetchIndex<K extends FileName>(
+  name: K,
+): Promise<SearchFiles[K]> {
+  const compressed = typeof DecompressionStream !== "undefined";
+  const path = `/data/search/${name}.json${compressed ? ".gz" : ""}`;
+  const response = await fetch(assetUrl(path));
+  if (!response.ok)
+    throw new Error(`Failed to load ${name} (${response.status})`);
+  if (!compressed) return response.json();
+
+  // Some hosts already decode .gz responses via Content-Encoding.
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new Response(bytes).json();
+  const stream = new Blob([bytes])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+
+export function loadSearchFile<K extends FileName>(
+  name: K,
+): Promise<SearchFiles[K]> {
+  const cached = searchCache[name];
+  if (cached) return cached;
+  const pending = fetchIndex(name).catch((error) => {
+    delete searchCache[name];
+    throw error;
+  });
+  Object.assign(searchCache, { [name]: pending });
   return pending;
 }

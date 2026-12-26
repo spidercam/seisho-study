@@ -33,7 +33,6 @@ export function HomeSearchBar({
   verseCounts: Record<BookName, number[]>;
 }) {
   const router = useRouter();
-  const [activated, setActivated] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -57,6 +56,7 @@ export function HomeSearchBar({
     referenceJump,
     hits,
     truncated,
+    totalMatches,
     loading,
     loadError,
     totalLoaded,
@@ -64,8 +64,8 @@ export function HomeSearchBar({
     retry,
     showMore,
   } = useScriptureSearch({
-    enabled: activated,
-    initialVerseCounts: verseCounts,
+    enabled: panelOpen,
+    verseCounts,
   });
 
   useEffect(() => {
@@ -82,7 +82,6 @@ export function HomeSearchBar({
         event.key.toLowerCase() === "k"
       ) {
         event.preventDefault();
-        setActivated(true);
         setPanelOpen(true);
         inputRef.current?.focus();
         return;
@@ -101,7 +100,6 @@ export function HomeSearchBar({
       }
       if (event.key === "/") {
         event.preventDefault();
-        setActivated(true);
         setPanelOpen(true);
         inputRef.current?.focus();
       }
@@ -152,7 +150,7 @@ export function HomeSearchBar({
     [router],
   );
 
-  const totalNavigable = hits.length + (referenceJump ? 1 : 0);
+  const totalNavigable = referenceJump ? 1 : hits.length;
 
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -177,12 +175,11 @@ export function HomeSearchBar({
       listRef.current?.children[next]?.scrollIntoView({ block: "nearest" });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (referenceJump && activeIndex === 0) {
+      if (referenceJump) {
         navigateToReference(referenceJump);
         return;
       }
-      const hitIdx = referenceJump ? activeIndex - 1 : activeIndex;
-      const selected = hits[hitIdx];
+      const selected = hits[activeIndex];
       if (selected) navigateToHit(selected);
     }
   };
@@ -208,11 +205,9 @@ export function HomeSearchBar({
           type="search"
           value={query}
           onFocus={() => {
-            setActivated(true);
             setPanelOpen(true);
           }}
           onChange={(event) => {
-            setActivated(true);
             setPanelOpen(true);
             setQuery(event.target.value);
           }}
@@ -336,10 +331,17 @@ export function HomeSearchBar({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-muted-foreground tabular-nums">
-              {loadError ? (
+            <div
+              aria-live="polite"
+              aria-atomic="true"
+              aria-busy={loading}
+              className="flex items-center gap-2 text-muted-foreground tabular-nums"
+            >
+              {referenceJump ? (
+                <span>1 passage</span>
+              ) : loadError ? (
                 <>
-                  <span>Index failed</span>
+                  <span>Search incomplete</span>
                   <button
                     type="button"
                     onClick={retry}
@@ -355,8 +357,8 @@ export function HomeSearchBar({
                 </span>
               ) : (
                 <span>
-                  {hits.length}
-                  {truncated ? "+" : ""} matches
+                  {totalMatches.toLocaleString()}{" "}
+                  {totalMatches === 1 ? "match" : "matches"}
                 </span>
               )}
             </div>
@@ -435,11 +437,10 @@ export function HomeSearchBar({
                   )}
 
                   {hits.map((hit, idx) => {
-                    const navIdx = referenceJump ? idx + 1 : idx;
                     const verseLabel = hit.endVerse
                       ? `${hit.verse}–${hit.endVerse}`
                       : String(hit.verse);
-                    const selected = navIdx === activeIndex;
+                    const selected = idx === activeIndex;
 
                     return (
                       <li
@@ -456,7 +457,7 @@ export function HomeSearchBar({
                           }
                           prefetch={false}
                           aria-current={selected ? "true" : undefined}
-                          onMouseEnter={() => setActiveIndex(navIdx)}
+                          onMouseEnter={() => setActiveIndex(idx)}
                           onNavigate={() => setPanelOpen(false)}
                           className={cn(
                             "block rounded-xl px-3.5 py-2.5 transition-colors focus-visible:outline-none",

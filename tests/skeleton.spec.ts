@@ -32,7 +32,10 @@ for (const width of [320, 390, 768, 1440]) {
       }) => {
         const release = await holdData(page, "**/data/search/**");
         await page.goto(home ? "/" : "/1/");
-        if (!home) await page.keyboard.press("/");
+        if (!home) {
+          await page.locator("#v1[data-active]").waitFor();
+          await page.keyboard.press("/");
+        }
         const input = page.getByRole("searchbox");
         await input.fill("light");
         const row = page

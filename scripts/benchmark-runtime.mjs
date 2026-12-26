@@ -61,9 +61,9 @@ async function offlineReturn() {
 async function library(count, cpu) {
   const rows = [];
   for (const key of ["nt", "ot1", "ot2", "ot3", "ot4"]) {
-    const file = new URL(`../out/data/search/${key}.json`, import.meta.url);
+    const file = new URL(`../out/data/search/ja-${key}.json`, import.meta.url);
     for (const [b, chapters] of JSON.parse(readFileSync(file, "utf8"))) {
-      for (const [index, [verses]] of chapters.entries()) {
+      for (const [index, verses] of chapters.entries()) {
         for (const [verse, text] of verses)
           rows.push({
             book: bookNames[b],
