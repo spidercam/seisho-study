@@ -117,8 +117,10 @@ const searchCache: Partial<{ [K in FileName]: Promise<SearchFiles[K]> }> = {};
 
 async function fetchIndex<K extends FileName>(
   name: K,
+  allowCompression: boolean,
 ): Promise<SearchFiles[K]> {
-  const compressed = typeof DecompressionStream !== "undefined";
+  const compressed =
+    allowCompression && typeof DecompressionStream !== "undefined";
   const path = `/data/search/${name}.json${compressed ? ".gz" : ""}`;
   const response = await fetch(assetUrl(path));
   if (!response.ok)
@@ -136,10 +138,11 @@ async function fetchIndex<K extends FileName>(
 
 export function loadSearchFile<K extends FileName>(
   name: K,
+  allowCompression: boolean,
 ): Promise<SearchFiles[K]> {
   const cached = searchCache[name];
   if (cached) return cached;
-  const pending = fetchIndex(name).catch((error) => {
+  const pending = fetchIndex(name, allowCompression).catch((error) => {
     delete searchCache[name];
     throw error;
   });

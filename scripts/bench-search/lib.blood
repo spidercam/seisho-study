@@ -1,0 +1,31 @@
+namespace seishoscan
+
+priv fn word(c: u8) -> bool {
+    (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95
+}
+
+// 2 = exact, 1 = English substring only, 0 = absent.
+// Intersect scores across terms. Each verse occupies one UTF-8 byte range.
+@export("scan")
+pub fn scan(data: [u8], offsets: [u32], needle: [u8], mut scores: [u8], flags: u32) {
+    for i: u64 in 0..scores.len {
+        if scores[i] == 0 { continue }
+        let start = offsets[i].to_u64()
+        let end = offsets[i + 1].to_u64()
+        let pos = start
+        let score = 0u8
+        while pos < end {
+            let hit = std.bytes.find(data, pos, end, needle)
+            if hit >= end { break }
+            let after = hit + needle.len
+            if (flags & 1 == 0 || hit == start || !word(data[hit - 1])) &&
+               (flags & 2 == 0 || after == end || !word(data[after])) {
+                score = 2
+                break
+            }
+            score = 1
+            pos = hit + 1
+        }
+        if score < scores[i] { scores[i] = score }
+    }
+}

@@ -1,0 +1,8 @@
+Package {
+    name: "seishoscan"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["scan"]
+        common: Link { ld_flags: ["--export-memory"] }
+    }
+}

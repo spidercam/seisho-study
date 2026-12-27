@@ -189,3 +189,50 @@ test("Japanese search uses plain files without native decompression", async ({
     "/data/search/kjv-nt.json",
   ]);
 });
+
+test("full-text search loads indexes in a worker and ignores superseded queries", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = (input, init) => {
+      if (String(input).includes("/data/search/"))
+        throw Error("Unexpected main-thread index load");
+      return original(input, init);
+    };
+  });
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/data/search/nt-readings.json.gz", async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto("/");
+  const input = page.getByRole("searchbox");
+  const started = page.waitForRequest("**/data/search/nt-readings.json.gz");
+  await input.fill("ハジメ");
+  await started;
+  await input.fill("light");
+  await expect(page.locator("#home-search-hit-0")).toContainText(
+    "Matthew 4:16",
+  );
+  const response = page.waitForResponse("**/data/search/nt-readings.json.gz");
+  gate.resolve();
+  await (await response).finished();
+  await expect(page.getByText("235 matches", { exact: true })).toBeVisible();
+  await expect(page.locator("#home-search-hit-0")).toContainText(
+    "Matthew 4:16",
+  );
+});
+
+test("full-text search still works when workers are blocked", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "Worker");
+  });
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("light");
+  await expect(page.locator("#home-search-hit-0")).toContainText(
+    "Matthew 4:16",
+  );
+});

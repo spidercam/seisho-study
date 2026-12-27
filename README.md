@@ -70,6 +70,8 @@ Local `pnpm dev`, `pnpm dev:lan` and `pnpm build` reuse generated assets when th
 
 `pnpm static-data` generates separate Japanese, KJV and BSB files in `public/data/search/`. Each language has one New Testament file and four Old Testament files. A search loads the selected text for its scope, then fetches parallel text for the displayed results. Kana readings, Meiji New Testament text and concordance data load on demand. Direct passage jumps use local verse counts.
 
+Full-text search and concordance run in a dedicated TypeScript Web Worker. It loads and caches the indexes, keeps match positions for paging and book filters, and returns visible verses and book totals. If the browser blocks workers, the same search runs on the main thread. Direct passage jumps do not start a worker.
+
 Keep both `.json.gz` and `.json` files in the export. Browsers with native gzip decoding use the compressed files even on static hosts without HTTP compression. Other browsers use plain JSON. Offline searches depend on which text and parallel results have already been cached.
 
 ### Preview 口語訳 (1955) locally
