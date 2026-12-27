@@ -26,4 +26,9 @@ run = [
   "pnpm build",
   "pnpm test:e2e",
   "git diff --exit-code -- src/data/ src/fonts/",
+  "node .github/scripts/site-check.mjs",
 ]
+
+[tasks."test:site"]
+description = "Check the existing export against performance and accessibility budgets"
+run = "node .github/scripts/site-check.mjs"

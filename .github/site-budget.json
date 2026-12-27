@@ -1,0 +1,28 @@
+{
+  "exportKiB": 407074,
+  "loadMs": 5000,
+  "routes": {
+    "/": {
+      "jsKiB": 359,
+      "cssKiB": 44,
+      "imageKiB": 6,
+      "fontKiB": 61,
+      "totalKiB": 919
+    },
+    "/1/": {
+      "jsKiB": 352,
+      "cssKiB": 44,
+      "imageKiB": 6,
+      "fontKiB": 61,
+      "totalKiB": 661
+    }
+  },
+  "search": {
+    "input": "input[type=search]",
+    "query": "John 3:16",
+    "result": "#home-search-hit-ref a:has-text(\"John 3:16\")",
+    "limitMs": 2000
+  },
+  "output": "out",
+  "buildSeconds": 300
+}

@@ -234,7 +234,7 @@ export function HomeSearchBar({
           onKeyDown={handleInputKeyDown}
           placeholder="Search text or verse"
           aria-label="Search Japanese or English scripture"
-          aria-controls="home-search-results"
+          aria-controls={showResults ? "home-search-results" : undefined}
           className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-[0.95rem] [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
