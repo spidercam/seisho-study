@@ -24,3 +24,7 @@ port 3847. Run the relevant Playwright case against it, for example
 The first request may compile the route. This mode skips the mixed export and
 Kōgo suite and does not validate production assets, offline behavior or export
 URLs. Use `pnpm build && pnpm test:e2e` for final production verification.
+
+## Local verification
+
+Run `mise run verify` before pushing. See the README for prerequisites.

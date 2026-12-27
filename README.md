@@ -193,3 +193,7 @@ The serif and sans faces are Furifont, by Anthony Fu, built from Source Han Seri
 Cameron Morgan’s application source, scripts, and study notes marked 文語の注 are under the [MIT License](LICENSE), copyright 2026.
 
 Borrowed material keeps its own terms, recorded in [LICENSE](LICENSE). English glosses shortened from JMdict and JMnedict, in `data/gloss-table.mjs`, `data/matthew-luke-glosses.json`, `data/acts-romans-glosses.json`, `data/epistles-glosses.json` and the generated books in `src/data/`, are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The 1880 and 1917 New Testament wording in all 27 books is public domain. The Furifont subsets remain under the [SIL Open Font License 1.1](public/fonts/OFL.txt); the notices in `public/fonts` stay as they are, including [public/fonts/DATA-LICENSE.md](public/fonts/DATA-LICENSE.md).
+
+## Local verification
+
+Lint, typecheck, test, build and verify the reader and generated files with `mise run verify`. Install dependencies first with `pnpm install --frozen-lockfile`. Install Chromium once with `pnpm exec playwright install chromium`.

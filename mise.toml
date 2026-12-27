@@ -16,3 +16,14 @@ _.path = ["{{config_root}}/node_modules/.bin"]
 description = "Start the Next.js dev server"
 run = "pnpm dev"
 raw = true
+
+[tasks.verify]
+description = "Lint, typecheck, test, build and verify the reader and generated files"
+run = [
+  "pnpm lint",
+  "pnpm typecheck",
+  "pnpm test",
+  "pnpm build",
+  "pnpm test:e2e",
+  "git diff --exit-code -- src/data/ src/fonts/",
+]
