@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { selectPnpm12 } from "../.github/scripts/pnpm-release.mjs";
 import {
   buildSearchChapterTuple,
   compactGloss,
@@ -11,7 +12,6 @@ import {
   currentPnpmPin,
   pinPackageManager,
   restorePnpmSpecifier,
-  selectPnpm12,
 } from "../scripts/resolve-pnpm-pin.mjs";
 import {
   adjacentChapter,
@@ -53,7 +53,14 @@ describe("resolve-pnpm-pin", () => {
       "12.11.0": "2026-12-10T00:00:00Z", // younger than 24h
       "13.0.0": "2026-12-01T00:00:00Z",
     };
-    assert.equal(selectPnpm12(timeMap, now), "12.10.0");
+    const versions = Object.fromEntries(
+      Object.keys(timeMap).map((v) => [v, {}]),
+    );
+    versions["12.12.0"] = { deprecated: "Retired" };
+    timeMap["12.12.0"] = "2026-12-08T00:00:00Z";
+    timeMap["12.13.0"] = "2026-12-08T00:00:00Z"; // unpublished
+    assert.equal(selectPnpm12({ time: timeMap, versions }, now), "12.10.0");
+    assert.equal(selectPnpm12({ time: timeMap, versions: {} }, now), null);
   });
 
   it("extracts and updates packageManager pins", () => {

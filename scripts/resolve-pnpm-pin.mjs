@@ -9,26 +9,9 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const MIN_AGE_MS = 1440 * 60 * 1000;
-const REGISTRY = "https://registry.npmjs.org/pnpm";
-const PREFIX = "12";
+import { release } from "../.github/scripts/pnpm-release.mjs";
 
-export function selectPnpm12(timeMap, now = Date.now()) {
-  const eligible = Object.keys(timeMap).filter((version) => {
-    if (!/^12\.\d+\.\d+$/.test(version)) return false;
-    const published = Date.parse(timeMap[version]);
-    return Number.isFinite(published) && now - published >= MIN_AGE_MS;
-  });
-  eligible.sort((a, b) => {
-    const pa = a.split(".").map(Number);
-    const pb = b.split(".").map(Number);
-    for (let i = 0; i < 3; i += 1) {
-      if (pa[i] !== pb[i]) return pa[i] - pb[i];
-    }
-    return 0;
-  });
-  return eligible.at(-1) ?? null;
-}
+const PREFIX = "12";
 
 export function currentPnpmPin(packageJson) {
   const match = packageJson.match(
@@ -87,15 +70,7 @@ async function resolve() {
   const packagePath = new URL("../package.json", import.meta.url);
   const packageJson = readFileSync(packagePath, "utf8");
   const previous = currentPnpmPin(packageJson);
-  const response = await fetch(REGISTRY);
-  if (!response.ok) {
-    throw new Error(`npm registry returned ${response.status} for pnpm`);
-  }
-  const body = await response.json();
-  const version = selectPnpm12(body.time ?? {});
-  if (!version) {
-    throw new Error("npm registry has no stable pnpm 12.x older than one day");
-  }
+  const { version } = await release();
   const changed = version !== previous;
   if (changed) {
     writeFileSync(packagePath, pinPackageManager(packageJson, version));
