@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { rows } from "../data/gloss-table.mjs";
+import { parseKjv } from "./parse-kjv.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const mark = JSON.parse(
@@ -747,46 +748,6 @@ function collectIds(paragraphs) {
     }
   }
   return ids;
-}
-
-function parseKjv(source) {
-  const chapters = new Map();
-  let chapterNumber = null;
-  let expectedVerse = 1;
-  let verses = [];
-
-  function finishChapter() {
-    if (chapterNumber === null) return;
-    chapters.set(chapterNumber, verses);
-    verses = [];
-  }
-
-  for (const rawLine of source.split("\n")) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    const heading = line.match(/^##\s*(\d+)$/);
-    if (heading) {
-      finishChapter();
-      chapterNumber = Number(heading[1]);
-      expectedVerse = 1;
-      continue;
-    }
-    if (chapterNumber === null) {
-      throw new Error(`KJV verse before a chapter heading: ${line}`);
-    }
-    const match = line.match(/^(\d+)\s+([\s\S]+)$/);
-    if (!match) throw new Error(`Bad KJV line: ${line}`);
-    const n = Number(match[1]);
-    if (n !== expectedVerse) {
-      throw new Error(
-        `Expected KJV ${chapterNumber}:${expectedVerse}, got ${n}`,
-      );
-    }
-    expectedVerse += 1;
-    verses.push({ n, text: match[2] });
-  }
-  finishChapter();
-  return chapters;
 }
 
 const actsRomans = JSON.parse(

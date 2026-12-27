@@ -203,3 +203,7 @@ Lint, typecheck, test, build and verify the reader and generated files with `mis
 Run `mise run test:site` after building to check the current export at 390 and 1440 pixels. Playwright checks rendering, keyboard focus on interactive pages, horizontal overflow, images and axe WCAG A/AA rules. Automated checks cover the configured routes only.
 
 [Site budgets](.github/site-budget.json) limit the export size and each route's initial local assets. Sizes use KiB, with gzip estimates for text, combined JavaScript and CSS totals, and the largest individual image and font. The load timer measures local navigation through font and content readiness. CI also times the production build and saves measurements in the run summary. Review the failing route and asset changes before adjusting a limit.
+
+### Editorial checks
+
+Run `mise run check:content` to compare checked-in chapters with the KJV sources and verse counts. It checks BSB numbering and known omissions, Japanese edition years, continuous verse coverage including combined verses, and gloss keys and attribution. Run `pnpm chapter` after editing source texts, then review the generated changes. The same checks run in `pnpm test` and `mise run verify`.

@@ -69,6 +69,7 @@ export function prepareAssets(root, mode, ci, run = generate) {
     "data",
     "scripts/prepare-assets.mjs",
     "scripts/build-chapter.mjs",
+    "scripts/parse-kjv.mjs",
     "scripts/build-static-data.mjs",
     "scripts/fetch-fonts.mjs",
     "scripts/subset-fonts.py",

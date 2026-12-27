@@ -32,3 +32,7 @@ run = [
 [tasks."test:site"]
 description = "Check the existing export against performance and accessibility budgets"
 run = "node .github/scripts/site-check.mjs"
+
+[tasks."check:content"]
+description = "Verify Japanese editions, gloss sources and English verse alignment"
+run = "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/content.test.mjs"
