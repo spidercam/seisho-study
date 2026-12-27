@@ -644,7 +644,11 @@ export function SearchDialog({
                           )}
                           <p
                             lang="en"
-                            className="mt-0.5 line-clamp-2 font-en-serif text-xs leading-relaxed text-muted-foreground"
+                            className={cn(
+                              "mt-0.5 line-clamp-2 font-en-serif text-xs leading-relaxed text-muted-foreground",
+                              // Match the first English skeleton even when the excerpt fits on one line.
+                              idx === 0 && !isJaQuery && "min-h-[2lh]",
+                            )}
                           >
                             <HighlightedText
                               text={hit.en}

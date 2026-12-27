@@ -26,8 +26,14 @@ for (const width of [320, 390, 768, 1440]) {
       serviceWorkers: "block",
     });
 
-    for (const home of [true, false]) {
-      test(`${home ? "Home" : "Reader"} search reserves the first result`, async ({
+    const searches = [
+      { home: true, query: "light" },
+      { home: false, query: "light" },
+    ];
+    // A short excerpt exercises the single-line case regardless of installed fonts.
+    if (width >= 768) searches.push({ home: false, query: "daily bread" });
+    for (const { home, query } of searches) {
+      test(`${home ? "Home" : "Reader"} search reserves the first result for "${query}"`, async ({
         page,
       }) => {
         const release = await holdData(page, "**/data/search/**");
@@ -37,7 +43,7 @@ for (const width of [320, 390, 768, 1440]) {
           await page.keyboard.press("/");
         }
         const input = page.getByRole("searchbox");
-        await input.fill("light");
+        await input.fill(query);
         const row = page
           .locator("[role=status]:has([data-slot=skeleton]) > div")
           .first();
