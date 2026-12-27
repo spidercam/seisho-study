@@ -1,22 +1,33 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { pathToFileURL } from "node:url";
 
 // Hash file names and bytes, including generated files. A deleted chunk,
 // a branch switch or an edited chapter must invalidate a previous hit.
-function digest(root, paths) {
+export function digest(root, paths, metadataOnly = false) {
   const hash = createHash("sha256").update(process.version);
   function visit(relative) {
     const file = path.join(root, relative);
-    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    const stat = fs.statSync(file, { throwIfNoEntry: false, bigint: true });
     if (!stat) return;
     if (stat.isDirectory()) {
       for (const child of fs.readdirSync(file).sort()) {
         visit(path.join(relative, child));
       }
+    } else if (metadataOnly) {
+      hash.update(
+        JSON.stringify([
+          relative,
+          String(stat.ino),
+          String(stat.size),
+          String(stat.ctimeNs),
+          String(stat.mtimeNs),
+        ]),
+      );
     } else {
       const bytes = fs.readFileSync(file);
       hash.update(JSON.stringify([relative, bytes.length])).update(bytes);
@@ -31,15 +42,21 @@ function generate(root, mode) {
   if (mode === "build") {
     execFileSync(process.execPath, ["scripts/build-chapter.mjs"], options);
   }
+  const threadpool =
+    process.env.UV_THREADPOOL_SIZE ??
+    String(Math.max(4, Math.min(8, os.availableParallelism())));
   execFileSync(
     process.execPath,
     [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/build-static-data.mjs",
+      "--fonts",
     ],
-    options,
+    {
+      ...options,
+      env: { ...process.env, UV_THREADPOOL_SIZE: threadpool },
+    },
   );
-  execFileSync("python3", ["scripts/subset-fonts.py"], options);
 }
 
 export function prepareAssets(root, mode, ci, run = generate) {

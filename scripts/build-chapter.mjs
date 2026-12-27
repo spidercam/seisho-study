@@ -1089,10 +1089,18 @@ for (const [lemma, [reading, sense]] of Object.entries(vocabulary.notes)) {
   });
 }
 
-const pattern = new RegExp(
-  [...otWords.keys()].sort((a, b) => b.length - a.length).join("|"),
-  "gu",
-);
+// Index shared prefixes once. Track the last complete word while walking
+// the text so a partial match never hides a shorter valid gloss.
+const wordRoot = { children: new Map() };
+for (const word of otWords.keys()) {
+  let node = wordRoot;
+  for (let i = 0; i < word.length; i++) {
+    if (!node.children.has(word[i]))
+      node.children.set(word[i], { children: new Map() });
+    node = node.children.get(word[i]);
+  }
+  node.word = word;
+}
 
 function parseOldTestament(text, bookGlosses, label) {
   const tokens = [];
@@ -1102,12 +1110,21 @@ function parseOldTestament(text, bookGlosses, label) {
       throw new Error(`Missing gloss at ${label}: ${s}`);
     if (s) tokens.push({ t: "text", s });
   }
-  for (const match of text.matchAll(pattern)) {
-    appendText(text.slice(cursor, match.index));
-    const s = match[0];
+  for (let i = 0; i < text.length; i++) {
+    let node = wordRoot.children.get(text[i]);
+    if (!node) continue;
+    let s = node.word;
+    for (let j = i + 1; j < text.length; j++) {
+      node = node.children.get(text[j]);
+      if (!node) break;
+      if (node.word) s = node.word;
+    }
+    if (!s) continue;
+    appendText(text.slice(cursor, i));
     bookGlosses[s] = otWords.get(s);
     tokens.push({ t: "word", s, g: s });
-    cursor = match.index + s.length;
+    cursor = i + s.length;
+    i = cursor - 1;
   }
   appendText(text.slice(cursor));
   return tokens;

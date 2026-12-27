@@ -1,8 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import {
   bookNames,
   bookSlug,
@@ -59,22 +62,40 @@ export function buildSearchChapterTuple(chapter) {
   return [jaVerses, kjvTexts];
 }
 
-function writeJson(filePath, value) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(value));
+const WRITE_CONCURRENCY = 64;
+
+function createWriteQueue() {
+  const pending = new Set();
+  return {
+    async enqueue(filePath, content) {
+      const task = fsp.writeFile(filePath, content).finally(() => {
+        pending.delete(task);
+      });
+      pending.add(task);
+      if (pending.size >= WRITE_CONCURRENCY) {
+        await Promise.race(pending);
+      }
+    },
+    async flush() {
+      await Promise.all(pending);
+    },
+  };
 }
 
 // Static hosts may serve JSON without compression. Keep a plain copy for
 // browsers without native gzip decoding.
-function writeSearch(name, data) {
+const compress = promisify(gzip);
+async function writeSearch(name, data) {
   const file = path.join(publicDataDir, "search", `${name}.json`);
   const json = JSON.stringify(data);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, json);
-  fs.writeFileSync(`${file}.gz`, gzipSync(json, { level: 9 }));
+  const [compressed] = await Promise.all([
+    compress(json, { level: 9 }),
+    fsp.writeFile(file, json),
+  ]);
+  await fsp.writeFile(`${file}.gz`, compressed);
 }
 
-function main() {
+async function main() {
   const bsbRaw = fs.readFileSync(path.join(root, "data/bsb.json"), "utf8");
   const bsb = JSON.parse(bsbRaw);
   const versionHash = createHash("sha256");
@@ -83,8 +104,14 @@ function main() {
 
   // Clean and recreate public/data to prevent stale artifacts.
   fs.rmSync(publicDataDir, { recursive: true, force: true });
-  fs.mkdirSync(publicDataDir, { recursive: true });
+  fs.mkdirSync(path.join(publicDataDir, "b"), { recursive: true });
+  fs.mkdirSync(path.join(publicDataDir, "search"), { recursive: true });
 
+  const writes = createWriteQueue();
+  const characters = new Set();
+  function collect(text) {
+    for (const character of text) characters.add(character);
+  }
   const verseCounts = {};
   const japaneseBookNames = {};
   // Each language can be searched without downloading its parallel text.
@@ -116,7 +143,17 @@ function main() {
         throw new Error(`BSB verse count mismatch for ${name} ${i + 1}`);
       }
     }
-    writeJson(path.join(publicDataDir, "b", `${slug}.json`), bsbBook);
+    await writes.enqueue(
+      path.join(publicDataDir, "b", `${slug}.json`),
+      JSON.stringify(bsbBook),
+    );
+
+    const contextDir = path.join(publicDataDir, "context", slug);
+    const glossDir = path.join(publicDataDir, "g", slug);
+    const meijiDir = path.join(publicDataDir, "m", slug);
+    fs.mkdirSync(contextDir, { recursive: true });
+    let createdGlossDir = false;
+    let createdMeijiDir = false;
 
     // 2. Per-chapter glosses & NT Meiji edition assets + search corpus
     const isOldTestament = testamentFor(name) === testaments[0];
@@ -137,12 +174,13 @@ function main() {
     for (const chapter of book.chapters) {
       // Older vocabulary backups lack a sentence. Load just the source
       // chapter for those cards, keeping normal reviews fully local.
-      writeJson(
-        path.join(publicDataDir, "context", slug, `${chapter.number}.json`),
-        toCompactEdition(chapter.editions[0]).paragraphs.flat(),
+      await writes.enqueue(
+        path.join(contextDir, `${chapter.number}.json`),
+        JSON.stringify(toCompactEdition(chapter.editions[0]).paragraphs.flat()),
       );
       const glosses = {};
       for (const edition of chapter.editions) {
+        collect(edition.book);
         const indexName =
           edition === chapter.editions[0] ? bucketKey : "nt-meiji";
         if (!concordance.has(indexName)) concordance.set(indexName, new Map());
@@ -150,6 +188,8 @@ function main() {
         for (const paragraph of edition.paragraphs) {
           for (const verse of paragraph) {
             for (const token of verse.tokens) {
+              collect(token.s);
+              if (token.r) collect(token.r);
               if (token.t === "text") continue;
               const entry = book.glosses[token.g];
               if (!entry?.senses?.length) {
@@ -157,15 +197,15 @@ function main() {
                   `Missing or empty gloss ${token.g} in ${name} ${chapter.number}:${verse.n}`,
                 );
               }
-              const fields = [
-                entry.lemma,
-                entry.reading || entry.lemma,
-                token.s,
-                token.r || entry.reading || entry.lemma,
-              ];
-              const key = JSON.stringify(fields);
-              if (!index.has(key)) index.set(key, [...fields, []]);
-              const refs = index.get(key)[4];
+              const reading = entry.reading || entry.lemma;
+              const tokenReading = token.r || reading;
+              const key = `${entry.lemma}\0${reading}\0${token.s}\0${tokenReading}`;
+              let row = index.get(key);
+              if (!row) {
+                row = [entry.lemma, reading, token.s, tokenReading, []];
+                index.set(key, row);
+              }
+              const refs = row[4];
               // Pack book, chapter and verse into a sortable numeric reference.
               const ref = (bookIndex * 1000 + chapter.number) * 1000 + verse.n;
               if (refs.at(-1) !== ref) refs.push(ref);
@@ -176,9 +216,13 @@ function main() {
       }
 
       if (Object.keys(glosses).length > 0) {
-        writeJson(
-          path.join(publicDataDir, "g", slug, `${chapter.number}.json`),
-          glosses,
+        if (!createdGlossDir) {
+          fs.mkdirSync(glossDir, { recursive: true });
+          createdGlossDir = true;
+        }
+        await writes.enqueue(
+          path.join(glossDir, `${chapter.number}.json`),
+          JSON.stringify(glosses),
         );
       }
 
@@ -187,9 +231,13 @@ function main() {
         (ed, idx) => idx > 0 && ed.id === "meiji",
       );
       if (meiji) {
-        writeJson(
-          path.join(publicDataDir, "m", slug, `${chapter.number}.json`),
-          toCompactEdition(meiji),
+        if (!createdMeijiDir) {
+          fs.mkdirSync(meijiDir, { recursive: true });
+          createdMeijiDir = true;
+        }
+        await writes.enqueue(
+          path.join(meijiDir, `${chapter.number}.json`),
+          JSON.stringify(toCompactEdition(meiji)),
         );
         meijiChapters.push(extractEditionSearchVerses(meiji));
       }
@@ -222,18 +270,27 @@ function main() {
     }
   }
 
+  const searches = [];
   for (const [key, bucket] of searchBuckets) {
     for (const [language, books] of Object.entries(bucket)) {
-      writeSearch(`${language}-${key}`, books);
+      searches.push(writeSearch(`${language}-${key}`, books));
     }
   }
-  writeSearch("nt-meiji", meijiNtSearch);
+  searches.push(writeSearch("nt-meiji", meijiNtSearch));
   for (const [key, readings] of readingsBuckets) {
-    writeSearch(`${key}-readings`, readings);
+    searches.push(writeSearch(`${key}-readings`, readings));
   }
   for (const [key, index] of concordance) {
-    writeSearch(`words-${key}`, Array.from(index.values()));
+    searches.push(writeSearch(`words-${key}`, Array.from(index.values())));
   }
+  if (process.argv.includes("--fonts")) {
+    execFileSync("python3", ["scripts/subset-fonts.py", "--characters"], {
+      cwd: root,
+      input: [...characters].join(""),
+      stdio: ["pipe", "inherit", "inherit"],
+    });
+  }
+  await Promise.all([writes.flush(), ...searches]);
   // Stamp a deterministic cache version for public/sw.js so deploys cleanly
   // rotate caches whenever scripture data or search schemas change.
   const cacheVersion = `seisho-study-${versionHash.digest("hex").slice(0, 10)}`;
@@ -260,5 +317,5 @@ const isDirectRun =
   import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isDirectRun) {
-  main();
+  await main();
 }

@@ -17,42 +17,6 @@ taisho_chars = set()
 john1_chars = set()
 genesis1_chars = set()
 
-chapter_idx = 0
-for path in sorted((root / "src/data").rglob("*.json")):
-    book = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(book, dict) or "chapters" not in book:
-        continue
-    slug = path.stem
-    for chapter in book["chapters"]:
-        chapter_idx += 1
-        for ed_idx, edition in enumerate(chapter["editions"]):
-            is_taisho = edition["id"] == "taisho"
-            is_john1 = slug == "john" and chapter["number"] == 1 and ed_idx == 0
-            is_genesis1 = slug == "genesis" and chapter["number"] == 1 and ed_idx == 0
-            ed_runs = [edition["book"]]
-            for paragraph in edition["paragraphs"]:
-                for verse in paragraph:
-                    for token in verse["tokens"]:
-                        ed_runs.append(token["s"])
-                        if token.get("r"):
-                            ed_runs.append(token["r"])
-            for text in ed_runs:
-                runs.add(text)
-                for ch in text:
-                    freq[ch] += 1
-                    if is_taisho:
-                        taisho_chars.add(ch)
-                    if is_john1:
-                        john1_chars.add(ch)
-                    if is_genesis1:
-                        genesis1_chars.add(ch)
-                    if ch not in char_first_chapter:
-                        char_first_chapter[ch] = chapter_idx
-
-characters = set(freq.keys())
-if not characters:
-    sys.exit("No scripture tokens found under src/data")
-
 # Version tag lets us force regeneration when the slicing strategy changes.
 SLICE_SCHEMA_VERSION = 4
 FALLBACK_CHARS = set("帓湱獾靀鸅鸆麆麣齑齼𤧚")
@@ -146,7 +110,7 @@ def slice_files() -> list[Path]:
     )
 
 
-def fingerprint():
+def fingerprint(characters):
     tracked = [*slice_files(), *fallbacks]
     for path in css_paths.values():
         if path.exists():
@@ -158,9 +122,59 @@ def fingerprint():
     }
 
 
-if manifest.exists() and all(p.exists() for p in css_paths.values()) and slice_files():
-    if json.loads(manifest.read_text()) == fingerprint():
-        sys.exit(0)
+def up_to_date(chars):
+    return (
+        bool(chars)
+        and manifest.exists()
+        and all(p.exists() for p in css_paths.values())
+        and bool(slice_files())
+        and json.loads(manifest.read_text()) == fingerprint(chars)
+    )
+
+
+# The data builder already visits every token. Only rescan for frequencies
+# and shaping runs when slices need regeneration or when run standalone.
+if "--characters" in sys.argv and up_to_date(set(sys.stdin.buffer.read().decode("utf-8"))):
+    sys.exit(0)
+
+chapter_idx = 0
+for path in sorted((root / "src/data").rglob("*.json")):
+    book = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(book, dict) or "chapters" not in book:
+        continue
+    slug = path.stem
+    for chapter in book["chapters"]:
+        chapter_idx += 1
+        for ed_idx, edition in enumerate(chapter["editions"]):
+            is_taisho = edition["id"] == "taisho"
+            is_john1 = slug == "john" and chapter["number"] == 1 and ed_idx == 0
+            is_genesis1 = slug == "genesis" and chapter["number"] == 1 and ed_idx == 0
+            ed_runs = [edition["book"]]
+            for paragraph in edition["paragraphs"]:
+                for verse in paragraph:
+                    for token in verse["tokens"]:
+                        ed_runs.append(token["s"])
+                        if token.get("r"):
+                            ed_runs.append(token["r"])
+            for text in ed_runs:
+                runs.add(text)
+                for ch in text:
+                    freq[ch] += 1
+                    if is_taisho:
+                        taisho_chars.add(ch)
+                    if is_john1:
+                        john1_chars.add(ch)
+                    if is_genesis1:
+                        genesis1_chars.add(ch)
+                    if ch not in char_first_chapter:
+                        char_first_chapter[ch] = chapter_idx
+
+characters = set(freq.keys())
+if not characters:
+    sys.exit("No scripture tokens found under src/data")
+
+if up_to_date(characters):
+    sys.exit(0)
 
 # Only install the generation tools when the checked-in fonts need updating.
 try:
@@ -320,4 +334,4 @@ for path, content in generated_files.items():
 
 for family, path in css_paths.items():
     path.write_text("\n\n".join(css_rules_by_family[family]) + "\n", encoding="utf-8")
-manifest.write_text(json.dumps(fingerprint(), indent=2) + "\n", encoding="utf-8")
+manifest.write_text(json.dumps(fingerprint(characters), indent=2) + "\n", encoding="utf-8")

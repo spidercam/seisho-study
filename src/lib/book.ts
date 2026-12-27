@@ -72,6 +72,21 @@ export function getJapaneseBookTitle(name: BookName): string {
   return japaneseNames[name];
 }
 
+export function getChapterFirstVerse(
+  name: BookName,
+  chapterNumber: number,
+): { ja: string; en: string } | undefined {
+  const book = getBook(name);
+  const chapter = book.chapters.find((item) => item.number === chapterNumber);
+  if (!chapter) return undefined;
+  const firstJaVerse = chapter.editions[0]?.paragraphs[0]?.[0];
+  const ja = firstJaVerse
+    ? firstJaVerse.tokens.map((token) => token.s).join("")
+    : "";
+  const en = chapter.kjv[0]?.text ?? "";
+  return { ja, en };
+}
+
 /**
  * Return only the default Japanese edition and KJV verses for one chapter in
  * compact wire format. Glosses, Meiji NT editions, BSB text, and verse counts

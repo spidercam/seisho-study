@@ -14,7 +14,7 @@
     "dev": "node scripts/prepare-assets.mjs dev && next dev --hostname 127.0.0.1 --port 3847",
     "dev:lan": "node scripts/prepare-assets.mjs dev && next dev --hostname 0.0.0.0 --port 3847",
     "chapter": "node scripts/build-chapter.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-static-data.mjs",
-    "build": "node scripts/prepare-assets.mjs build && next build",
+    "build": "node scripts/build.mjs",
     "lint": "biome check src scripts tests public/sw.js",
     "format": "biome check --write src scripts tests public/sw.js",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.mjs",
@@ -39,6 +39,6 @@
     "@types/react-dom": "^19",
     "kuromoji": "0.1.2",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^7.1.2"
   }
 }

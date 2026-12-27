@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Reader } from "@/components/reader";
-import { getChapterPageData, getJapaneseBookTitle } from "@/lib/book";
+import {
+  getChapterFirstVerse,
+  getChapterPageData,
+  getJapaneseBookTitle,
+} from "@/lib/book";
 import {
   type BookName,
   bookPath,
   bookTitle,
-  type ChapterPageData,
   chapterPath,
   meijiBookNames,
   modernJapaneseBookNames,
@@ -35,21 +38,16 @@ function truncateExcerpt(text: string, maxLen: number): string {
   return `${sliced}…`;
 }
 
-function firstVerseExcerpts(data: ChapterPageData | undefined): {
+function firstVerseExcerpts(
+  firstVerse: { ja: string; en: string } | undefined,
+): {
   ja: string;
   en: string;
 } {
-  if (!data) return { ja: "", en: "" };
-  const firstJaVerse = data.edition.paragraphs[0]?.[0];
-  const jaText = firstJaVerse
-    ? firstJaVerse.t
-        .map((token) => (typeof token === "string" ? token : token[0]))
-        .join("")
-    : "";
-  const enText = data.kjv[0] ?? "";
+  if (!firstVerse) return { ja: "", en: "" };
   return {
-    ja: jaText ? truncateExcerpt(jaText, 32) : "",
-    en: enText ? truncateExcerpt(enText, 64) : "",
+    ja: firstVerse.ja ? truncateExcerpt(firstVerse.ja, 32) : "",
+    en: firstVerse.en ? truncateExcerpt(firstVerse.en, 64) : "",
   };
 }
 
@@ -71,7 +69,7 @@ export function chapterMetadata(book: BookName, chapter: string): Metadata {
     ? "with furigana & glosses"
     : "with dictionary glosses";
 
-  const excerpts = firstVerseExcerpts(getChapterPageData(book, chapterNum));
+  const excerpts = firstVerseExcerpts(getChapterFirstVerse(book, chapterNum));
   const excerptParts = [
     excerpts.ja ? `「${excerpts.ja}」` : "",
     excerpts.en ? `“${excerpts.en}”` : "",
