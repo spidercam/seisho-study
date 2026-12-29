@@ -14,7 +14,8 @@ const MAX_STATIC_ENTRIES = 240;
 const MAX_DATA_ENTRIES = 200;
 const MAX_PAGE_ENTRIES = 160;
 
-const OFFLINE_HTML = `<!doctype html>
+function offlineHtml(base) {
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -33,10 +34,11 @@ const OFFLINE_HTML = `<!doctype html>
 <main>
   <h1>You’re offline</h1>
   <p>This chapter hasn’t been cached on your device yet. Reconnect to load it, or return to a previously visited passage.</p>
-  <a href="./">Return to reader</a>
+  <a href="${base}/">Return to reader</a>
 </main>
 </body>
 </html>`;
+}
 
 async function trimCache(cacheName, maxEntries) {
   const cache = await caches.open(cacheName);
@@ -155,7 +157,7 @@ self.addEventListener("fetch", (event) => {
               : undefined);
           if (cached) return cached;
           if (request.mode === "navigate") {
-            return new Response(OFFLINE_HTML, {
+            return new Response(offlineHtml(base), {
               status: 503,
               headers: { "Content-Type": "text/html; charset=utf-8" },
             });

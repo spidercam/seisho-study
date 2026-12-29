@@ -60,7 +60,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: PREFERENCE_INIT_SCRIPT }} />
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: static inline preference bootstrap script
+          dangerouslySetInnerHTML={{ __html: PREFERENCE_INIT_SCRIPT }}
+        />
       </head>
       <body className="antialiased">
         <ThemeProvider>

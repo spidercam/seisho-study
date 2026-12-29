@@ -314,7 +314,7 @@ export function getAlignedSecondaryVerses(
 }
 
 // 1-to-1 kyūjitai / compatibility kanji -> shinjitai mapping (preserves string length for highlight indices)
-const KYUJITAI_MAP: Record<string, string> = {
+export const KYUJITAI_MAP: Record<string, string> = {
   亞: "亜",
   惡: "悪",
   壓: "圧",
@@ -617,6 +617,34 @@ const KYUJITAI_MAP: Record<string, string> = {
   都: "都",
   視: "視",
   謹: "謹",
+  稻: "稲",
+  悅: "悦",
+  閱: "閲",
+  黃: "黄",
+  渴: "渇",
+  舉: "挙",
+  挾: "挟",
+  劒: "剣",
+  劔: "剣",
+  敘: "叙",
+  穗: "穂",
+  舖: "舗",
+  餠: "餅",
+  豫: "予",
+  鄰: "隣",
+  淚: "涙",
+  隸: "隷",
+  鍊: "錬",
+  祿: "禄",
+  窗: "窓",
+  脫: "脱",
+  舍: "舎",
+  虛: "虚",
+  說: "説",
+  銳: "鋭",
+  巖: "巌",
+  戶: "戸",
+  麵: "麺",
   // Historical kana (1-to-1)
   ゐ: "い",
   ゑ: "え",

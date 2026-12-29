@@ -60,6 +60,7 @@ export function JsonLd({ data }: { data: Record<string, unknown> }) {
   return (
     <script
       type="application/ld+json"
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD serialized from trusted data with '<' escaped
       dangerouslySetInnerHTML={{ __html: json }}
     />
   );

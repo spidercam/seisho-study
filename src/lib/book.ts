@@ -22,6 +22,7 @@ let previewBooks:
   | Record<BookName, Record<number, ChapterPageData["preview"]>>
   | undefined;
 let previewMtimeMs: number | undefined;
+let warnedMissingPreview = false;
 
 function getPreview(book: BookName, chapter: number) {
   if (
@@ -30,7 +31,22 @@ function getPreview(book: BookName, chapter: number) {
   )
     return;
   const filePath = join(process.cwd(), ".dev-data/kougo.json");
-  const mtimeMs = statSync(filePath).mtimeMs;
+  let mtimeMs: number;
+  try {
+    mtimeMs = statSync(filePath).mtimeMs;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      if (!warnedMissingPreview) {
+        warnedMissingPreview = true;
+        console.warn(
+          `[seisho-study] NEXT_PUBLIC_ENABLE_KOUGO is enabled, but ${filePath} was not found. Run "pnpm prepare:kougo" to generate Kōgo preview data.`,
+        );
+      }
+      return undefined;
+    }
+    throw error;
+  }
+  warnedMissingPreview = false;
   if (!previewBooks || previewMtimeMs !== mtimeMs) {
     previewBooks = JSON.parse(readFileSync(filePath, "utf8"));
     previewMtimeMs = mtimeMs;

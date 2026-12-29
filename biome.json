@@ -38,7 +38,7 @@
         }
       },
       "security": {
-        "noDangerouslySetInnerHtml": "off"
+        "noDangerouslySetInnerHtml": "error"
       },
       "style": {
         "noDescendingSpecificity": "off"
