@@ -48,7 +48,7 @@ export function HomePassageSelector({
   }, []);
 
   return (
-    <div className="mt-4 flex justify-center">
+    <div className="mt-3 flex justify-center">
       <button
         ref={triggerRef}
         type="button"
@@ -61,14 +61,23 @@ export function HomePassageSelector({
           setMounted(true);
           setOpen((prev) => !prev);
         }}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground underline decoration-border/80 underline-offset-4 transition-colors hover:text-primary hover:decoration-primary/60 focus-visible:outline-2 focus-visible:outline-ring data-popup-open:text-primary data-popup-open:decoration-primary"
+        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-2 text-sm max-[360px]:text-xs max-[360px]:gap-1 max-[360px]:px-0 font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-primary/10 sm:px-4"
       >
-        <BookOpen aria-hidden className="size-4 text-primary/80" />
+        <BookOpen aria-hidden className="size-5 shrink-0" />
         <span>Select by book, chapter, or verse</span>
         <CaretDown
           aria-hidden
-          className={cn("size-3.5 transition-transform", open && "rotate-180")}
+          className={cn(
+            "size-3.5 shrink-0 transition-transform",
+            open && "rotate-180",
+          )}
         />
+        <kbd
+          aria-hidden
+          className="ml-1 hidden h-6 min-w-6 items-center justify-center rounded-sm border border-border/80 bg-card/80 px-2 pb-0.5 font-mono text-[0.7rem] leading-none text-muted-foreground shadow-[0_1px_0_var(--border)] sm:inline-flex"
+        >
+          g
+        </kbd>
       </button>
 
       {mounted && (

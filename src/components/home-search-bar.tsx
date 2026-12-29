@@ -117,10 +117,10 @@ export function HomeSearchBar({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Close results popover when clicking outside the search container
+  // Close results popover when clicking or moving focus outside the search container
   useEffect(() => {
     if (!panelOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
+    const closeIfOutside = (event: MouseEvent | FocusEvent) => {
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
@@ -128,8 +128,12 @@ export function HomeSearchBar({
         setPanelOpen(false);
       }
     };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    document.addEventListener("mousedown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    return () => {
+      document.removeEventListener("mousedown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+    };
   }, [panelOpen]);
 
   const navigateToReference = useCallback(
@@ -210,10 +214,7 @@ export function HomeSearchBar({
             : "border-border/90 hover:border-primary/50",
         )}
       >
-        <MagnifyingGlass
-          aria-hidden
-          className="size-4.5 shrink-0 text-muted-foreground"
-        />
+        <MagnifyingGlass aria-hidden className="size-5 shrink-0 text-primary" />
         <input
           ref={inputRef}
           type="search"
@@ -226,10 +227,10 @@ export function HomeSearchBar({
             setQuery(event.target.value);
           }}
           onKeyDown={handleInputKeyDown}
-          placeholder="Search text or verse"
+          placeholder="Search words or verses"
           aria-label="Search Japanese or English scripture"
           aria-controls={showResults ? "home-search-results" : undefined}
-          className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-[0.95rem] [&::-webkit-search-cancel-button]:hidden"
+          className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
           <button

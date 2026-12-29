@@ -1,5 +1,6 @@
 import { ArrowLeft } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
+import { BookJump } from "@/components/book-jump";
 import { SiteFooter } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getJapaneseBookTitle, getVerseCounts } from "@/lib/book";
@@ -109,16 +110,26 @@ export default function BooksIndexPage() {
           Books of the Bible
         </h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
-          All 66 books of the classical Japanese Bible (
-          <span lang="ja">文語訳聖書</span> — Meiji Old &amp; New Testament and
-          Taishō New Testament) alongside the King James Version or Berean
-          Standard Bible.
+          Choose a chapter to start reading, or select a book title for an
+          overview.
         </p>
+
+        <BookJump>
+          {testaments.map((testament) => (
+            <optgroup key={testament.name} label={testament.name}>
+              {testament.books.map((book) => (
+                <option key={book} value={bookSlug(book)}>
+                  {book}　{byName.get(book)?.jaTitle}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </BookJump>
 
         {testaments.map((testament) => (
           <section
             key={testament.name}
-            className="mt-10"
+            className="mt-7"
             aria-labelledby={`testament-${testament.name.toLowerCase().replace(/\s+/g, "-")}`}
           >
             <h2
@@ -134,7 +145,9 @@ export default function BooksIndexPage() {
                 return (
                   <article
                     key={book}
-                    className="mb-5 break-inside-avoid rounded-lg border border-border/75 bg-card p-4"
+                    id={entry.slug}
+                    tabIndex={-1}
+                    className="mb-5 scroll-mt-20 break-inside-avoid focus:outline-2 focus:outline-primary/70 rounded-lg border border-border/75 bg-card p-4"
                   >
                     <h3 className="font-en-serif text-lg leading-snug">
                       <Link
@@ -165,7 +178,7 @@ export default function BooksIndexPage() {
                           key={ch}
                           href={chapterPath(book, ch)}
                           prefetch={false}
-                          className="inline-flex min-w-8 items-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center rounded border border-border/60 px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:bg-primary/5 hover:text-foreground"
+                          className="inline-flex min-h-7 min-w-8 items-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center rounded border border-border/60 px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:bg-primary/5 hover:text-foreground"
                         >
                           {ch}
                         </Link>

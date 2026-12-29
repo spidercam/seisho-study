@@ -41,3 +41,23 @@ test("the Books index loads book and chapter routes only on navigation", async (
   await expect(page).toHaveURL(/\/genesis\/2\/$/);
   await expect(page.locator("#v1")).toBeVisible();
 });
+
+test("jumping to a book brings its chapters into reach on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/books/");
+  const jump = page.getByRole("combobox", { name: "Jump to a book" });
+  await jump.selectOption("john");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  const book = page.locator("article#john");
+  await expect(book).toBeFocused();
+  await expect(jump).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(
+    book.getByRole("link", { name: "John", exact: true }),
+  ).toBeFocused();
+  await expect(
+    book.getByRole("link", { name: "1", exact: true }),
+  ).toBeInViewport();
+});

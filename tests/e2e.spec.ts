@@ -708,3 +708,18 @@ test.describe("Short touch screens", () => {
     await expect(page).toHaveURL(/\/genesis\/1\/$/);
   });
 });
+
+test("homepage search closes when tabbing beyond the results", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("John 3:16");
+  const result = page.locator("#home-search-hit-ref a");
+  await result.focus();
+  await expect(result).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Select by book, chapter, or verse" }),
+  ).toBeFocused();
+  await expect(result).toBeHidden();
+});
