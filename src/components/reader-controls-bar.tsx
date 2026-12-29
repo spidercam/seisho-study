@@ -54,9 +54,8 @@ export function TranslationSelector({
   onSelectTranslation: (translation: Translation) => void;
 }) {
   return (
-    <div
+    <fieldset
       className={cn(selectorClass, "shrink-0")}
-      role="group"
       aria-label="English translation"
     >
       {(Object.keys(translations) as Translation[]).map((id) => (
@@ -75,7 +74,7 @@ export function TranslationSelector({
           {id}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -138,8 +137,7 @@ function WritingDirectionToggle({
   className?: string;
 }) {
   return (
-    <div
-      role="group"
+    <fieldset
       aria-label="Japanese writing direction"
       className={cn(selectorClass, "print-hidden shrink-0", className)}
     >
@@ -170,7 +168,7 @@ function WritingDirectionToggle({
           />
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -222,9 +220,8 @@ export function ReaderControlsBar({
         )}
       >
         {hasEditions ? (
-          <div
+          <fieldset
             className={cn(selectorClass, "shrink-0")}
-            role="group"
             aria-label="Japanese Bible edition"
           >
             {editionIds.map((id) => (
@@ -244,7 +241,7 @@ export function ReaderControlsBar({
                 {editionMeta[id]?.shortTitle}
               </button>
             ))}
-          </div>
+          </fieldset>
         ) : (
           <span className="shrink-0 text-sm font-medium">
             {currentEditionMeta?.shortTitle} {edition.year}

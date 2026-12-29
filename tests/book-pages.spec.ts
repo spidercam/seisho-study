@@ -151,7 +151,7 @@ test("verse controls flank the translation and share a row above it on phones", 
     const [reference, version, scripture, actions] = await foot.evaluate((el) =>
       [
         ".book-reference > span",
-        '.book-reference [role="group"]',
+        ".book-reference fieldset",
         ".scripture-en",
         ".book-verse-actions",
       ].map((selector) => {

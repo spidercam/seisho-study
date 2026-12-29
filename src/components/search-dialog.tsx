@@ -246,8 +246,7 @@ export function SearchDialog({
           </div>
 
           {word && !edited && (
-            <div
-              role="group"
+            <fieldset
               aria-label="Concordance match"
               className="flex flex-wrap gap-1 px-3 py-2 text-xs"
             >
@@ -272,7 +271,7 @@ export function SearchDialog({
               >
                 {word.spelling} · {word.reading}
               </span>
-            </div>
+            </fieldset>
           )}
           <SearchFilterBar
             className="sm:px-4"

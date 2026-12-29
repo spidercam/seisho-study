@@ -894,19 +894,27 @@ export function Reader({ data }: { data: ChapterPageData }) {
                   {preview.heading && (
                     <p className="mt-3 scripture-heading" lang="ja">
                       {showFurigana && preview.headingTokens
-                        ? preview.headingTokens.map((token, index) => {
-                            if (typeof token === "string") return token;
-                            const [surface, key, reading] = token;
-                            return reading &&
-                              !(unknownOnly && known.has(key)) ? (
-                              <ruby key={index}>
-                                {surface}
-                                <rt>{reading}</rt>
-                              </ruby>
-                            ) : (
-                              surface
-                            );
-                          })
+                        ? (() => {
+                            let offset = 0;
+                            return preview.headingTokens.map((token) => {
+                              const pos = offset;
+                              if (typeof token === "string") {
+                                offset += token.length;
+                                return token;
+                              }
+                              const [surface, key, reading] = token;
+                              offset += surface.length;
+                              return reading &&
+                                !(unknownOnly && known.has(key)) ? (
+                                <ruby key={`${key}-${pos}`}>
+                                  {surface}
+                                  <rt>{reading}</rt>
+                                </ruby>
+                              ) : (
+                                surface
+                              );
+                            });
+                          })()
                         : preview.heading}
                     </p>
                   )}
@@ -990,7 +998,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                     <div className="book-flow" lang="ja">
                       {edition.paragraphs.map((paragraph, paragraphIndex) => (
                         <section
-                          key={`${edition.id}-p-${paragraphIndex}`}
+                          key={`${edition.id}-p-${paragraph[0]?.n ?? "empty"}`}
                           className={cn(paragraphIndex > 0 && "mt-3 sm:mt-4")}
                         >
                           <div className="space-y-1">

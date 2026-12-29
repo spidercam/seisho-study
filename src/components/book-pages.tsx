@@ -238,12 +238,12 @@ export function BookPages({
     >
       {article.current &&
         createPortal(
-          Array.from({ length: pages }, (_, i) => (
+          Array.from({ length: pages }, (_, i) => i).map((pageNum) => (
             <span
               className="book-snap"
               aria-hidden="true"
-              key={i}
-              style={{ right: `${i * 100}%` }}
+              key={pageNum}
+              style={{ right: `${pageNum * 100}%` }}
             />
           )),
           article.current,
@@ -306,11 +306,13 @@ export function BookPages({
                     goToPage(article.current, Number(event.target.value))
                   }
                 >
-                  {Array.from({ length: pages }, (_, i) => {
-                    const span = formatVerseRange(pageRanges[i]);
+                  {Array.from({ length: pages }, (_, i) => i).map((pageNum) => {
+                    const span = formatVerseRange(pageRanges[pageNum]);
                     return (
-                      <option key={i} value={i}>
-                        {span ? `Page ${i + 1} (${span})` : `Page ${i + 1}`}
+                      <option key={pageNum} value={pageNum}>
+                        {span
+                          ? `Page ${pageNum + 1} (${span})`
+                          : `Page ${pageNum + 1}`}
                       </option>
                     );
                   })}

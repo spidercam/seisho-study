@@ -81,8 +81,7 @@ export function ReadingPlansPanel({
       </div>
 
       {/* Plan selector */}
-      <div
-        role="radiogroup"
+      <fieldset
         aria-label="Reading plans"
         className="grid gap-2 sm:grid-cols-2"
       >
@@ -92,19 +91,22 @@ export function ReadingPlansPanel({
             ? computePlanProgress(plan, completedSet, verseCounts)
             : null;
           return (
-            <button
+            <label
               key={plan.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onSelectPlan(plan.id)}
               className={cn(
-                "flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors",
+                "flex cursor-pointer flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
                 selected
                   ? "border-primary/50 bg-primary/8"
                   : "border-border bg-card hover:border-primary/35 hover:bg-muted/40",
               )}
             >
+              <input
+                type="radio"
+                name="reading-plan"
+                checked={selected}
+                onChange={() => onSelectPlan(plan.id)}
+                className="sr-only"
+              />
               <div className="flex w-full items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground">
                   {plan.name}
@@ -118,10 +120,10 @@ export function ReadingPlansPanel({
               <span className="text-[0.7rem] text-muted-foreground">
                 {plan.description}
               </span>
-            </button>
+            </label>
           );
         })}
-      </div>
+      </fieldset>
 
       {/* Active plan progress + next chapter */}
       {activeProgress && (

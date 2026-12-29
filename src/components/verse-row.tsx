@@ -386,27 +386,32 @@ export const VerseRow = memo(function VerseRow({
                     </button>
                     <span>
                       {alignment
-                        ? alignment.verses[idx].map((seg, segIdx) =>
-                            seg.kind === "word" &&
-                            alignment.enToJa.has(seg.index) ? (
-                              <span
-                                key={seg.index}
-                                className="en-word"
-                                data-en-idx={seg.index}
-                                data-aligned={
-                                  highlightedEnIndices?.has(seg.index)
-                                    ? "true"
-                                    : undefined
-                                }
-                              >
-                                {seg.text}
-                              </span>
-                            ) : (
-                              <Fragment key={`t-${segIdx}`}>
-                                {seg.text}
-                              </Fragment>
-                            ),
-                          )
+                        ? (() => {
+                            let offset = 0;
+                            return alignment.verses[idx].map((seg) => {
+                              const start = offset;
+                              offset += seg.text.length;
+                              return seg.kind === "word" &&
+                                alignment.enToJa.has(seg.index) ? (
+                                <span
+                                  key={seg.index}
+                                  className="en-word"
+                                  data-en-idx={seg.index}
+                                  data-aligned={
+                                    highlightedEnIndices?.has(seg.index)
+                                      ? "true"
+                                      : undefined
+                                  }
+                                >
+                                  {seg.text}
+                                </span>
+                              ) : (
+                                <Fragment key={`t-${start}`}>
+                                  {seg.text}
+                                </Fragment>
+                              );
+                            });
+                          })()
                         : englishTexts[idx]}
                     </span>
                   </span>

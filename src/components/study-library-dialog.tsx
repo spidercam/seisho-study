@@ -995,8 +995,7 @@ export function StudyLibraryDialog({
                       Export Backup JSON
                     </button>
 
-                    <div
-                      role="group"
+                    <fieldset
                       aria-label="Restore mode"
                       className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5 text-[0.7rem]"
                     >
@@ -1016,7 +1015,7 @@ export function StudyLibraryDialog({
                           {mode}
                         </button>
                       ))}
-                    </div>
+                    </fieldset>
 
                     <input
                       ref={fileInputRef}

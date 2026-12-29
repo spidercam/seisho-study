@@ -72,9 +72,8 @@ export function SearchFilterBar({
       <div
         className={cn("flex flex-wrap items-center gap-1.5", controlsClassName)}
       >
-        <div
+        <fieldset
           className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
-          role="group"
           aria-label="Search scope"
         >
           {SCOPE_OPTIONS.map(([id, label]) => (
@@ -93,12 +92,11 @@ export function SearchFilterBar({
               {label}
             </button>
           ))}
-        </div>
+        </fieldset>
 
         {scope !== "ot" && (
-          <div
+          <fieldset
             className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
-            role="group"
             aria-label="New Testament Japanese edition"
           >
             {EDITION_OPTIONS.map(([id, label]) => (
@@ -117,12 +115,11 @@ export function SearchFilterBar({
                 {label}
               </button>
             ))}
-          </div>
+          </fieldset>
         )}
 
-        <div
+        <fieldset
           className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
-          role="group"
           aria-label="English translation"
         >
           {TRANSLATION_OPTIONS.map((id) => (
@@ -141,7 +138,7 @@ export function SearchFilterBar({
               {id}
             </button>
           ))}
-        </div>
+        </fieldset>
       </div>
 
       <div
@@ -210,7 +207,7 @@ export function SearchBookBreakdown({
   if (bookBreakdown.length <= 1) return null;
 
   return (
-    <div role="group" aria-label={ariaLabel} className={containerClass}>
+    <fieldset aria-label={ariaLabel} className={containerClass}>
       <button
         type="button"
         aria-pressed={bookFilter === null}
@@ -240,7 +237,7 @@ export function SearchBookBreakdown({
           {book} ({count})
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 

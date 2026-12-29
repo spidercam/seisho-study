@@ -323,8 +323,7 @@ export function VerseNavigatorPanel({
           </div>
         )}
 
-        <div
-          role="group"
+        <fieldset
           aria-label="Testament"
           className="mx-3 mt-2 flex shrink-0 gap-1 rounded-xl bg-muted p-1 sm:mx-4"
         >
@@ -355,11 +354,10 @@ export function VerseNavigatorPanel({
               </span>
             </button>
           ))}
-        </div>
+        </fieldset>
         <div className="grid h-[24.5rem] min-h-0 grid-cols-[42%_1fr] sm:grid-cols-[36%_1fr]">
           <div className="flex min-h-0 flex-col border-r bg-muted/25">
-            <div
-              role="group"
+            <fieldset
               aria-label="Book name language"
               className="mx-1.5 mt-2 flex shrink-0 rounded-lg bg-muted p-0.5"
             >
@@ -390,10 +388,9 @@ export function VerseNavigatorPanel({
                   )}
                 </button>
               ))}
-            </div>
-            <div
+            </fieldset>
+            <fieldset
               className="overflow-y-auto overscroll-contain p-1.5"
-              role="group"
               aria-label="Books"
             >
               {matches.map((name) => (
@@ -432,7 +429,7 @@ export function VerseNavigatorPanel({
                   No matches
                 </p>
               )}
-            </div>
+            </fieldset>
           </div>
           <div className="flex min-h-0 min-w-0 flex-col">
             {selectedChapter === null ? (
@@ -539,28 +536,34 @@ export function VerseNavigatorPanel({
                           ? chapterCount
                           : 18,
                     },
-                    (_, index) => (
-                      <Skeleton key={index} className="h-10 rounded-lg" />
-                    ),
-                  )}
+                    (_, i) => i + 1,
+                  ).map((slot) => (
+                    <Skeleton
+                      key={`chapter-skeleton-${slot}`}
+                      className="h-10 rounded-lg"
+                    />
+                  ))}
                 </>
               ) : selectedChapter === null ? (
-                selectedBookCounts.map((_, index) => (
+                Array.from(
+                  { length: selectedBookCounts.length },
+                  (_, i) => i + 1,
+                ).map((chapter) => (
                   <button
-                    key={index}
+                    key={`${selectedBook}-${chapter}`}
                     type="button"
                     className={cell}
-                    aria-label={`Chapter ${index + 1}`}
+                    aria-label={`Chapter ${chapter}`}
                     aria-current={
                       hasCurrent &&
                       selectedBook === book &&
-                      index + 1 === chapterNumber
+                      chapter === chapterNumber
                         ? "page"
                         : undefined
                     }
-                    onClick={() => showPassage(selectedBook, index + 1)}
+                    onClick={() => showPassage(selectedBook, chapter)}
                   >
-                    {index + 1}
+                    {chapter}
                   </button>
                 ))
               ) : (

@@ -96,14 +96,13 @@ export function FontSettingsPanel({
                 A−
               </span>
             </Button>
-            <div
+            <fieldset
               className="flex flex-1 items-center justify-center gap-0.5"
-              role="group"
               aria-label="Choose text size step"
             >
-              {SCRIPTURE_SIZES.map((_, index) => (
+              {SCRIPTURE_SIZES.map((size, index) => (
                 <button
-                  key={index}
+                  key={size}
                   type="button"
                   aria-label={`Text size ${index + 1} of ${SCRIPTURE_SIZES.length}`}
                   aria-pressed={index === step}
@@ -121,7 +120,7 @@ export function FontSettingsPanel({
                   />
                 </button>
               ))}
-            </div>
+            </fieldset>
             <Button
               variant="outline"
               size="sm"
