@@ -1,18 +1,7 @@
 "use client";
 
-import {
-  ArrowClockwise,
-  BookBookmark,
-  CaretLeft,
-  CaretRight,
-  Check,
-  Columns,
-  List,
-  MagnifyingGlass,
-  TextAlignLeft,
-} from "@phosphor-icons/react/ssr";
+import { CaretLeft, CaretRight, Check } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
   lazy,
@@ -27,22 +16,27 @@ import {
 import { flushSync } from "react-dom";
 import { BookPages, BookVerseControls } from "@/components/book-pages";
 import { ChapterArrow, ChapterPicker } from "@/components/chapter-navigation";
-import { FontSettings } from "@/components/font-size";
 import type { ActiveGloss } from "@/components/gloss-popover";
 import { PassageTools } from "@/components/passage-tools";
+import {
+  ReaderControlsBar,
+  TranslationSelector,
+  TranslationStatus,
+} from "@/components/reader-controls-bar";
 import { ReaderFooter } from "@/components/reader-footer";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { BookLabel, VerseNavigator } from "@/components/verse-navigator";
+import { ReaderHeader } from "@/components/reader-header";
+import { buttonVariants } from "@/components/ui/button";
+import { BookLabel } from "@/components/verse-navigator";
 import { VerseRow } from "@/components/verse-row";
 import {
   alignBookSheet,
-  findVerseAnchor,
   nearestVerse,
   restoreVerseInstant,
   useActiveVerse,
 } from "@/hooks/use-active-verse";
 import { useChapterAssets } from "@/hooks/use-chapter-assets";
+import { usePassageSelection } from "@/hooks/use-passage-selection";
+import { useReaderShortcuts } from "@/hooks/use-reader-shortcuts";
 
 import { useReadingHistory } from "@/hooks/use-reading-history";
 import { useReadingPreferences } from "@/hooks/use-reading-preferences";
@@ -105,36 +99,6 @@ function plainJapaneseText(tokens: readonly CompactToken[]): string {
     .join("");
 }
 
-const editionMeta = {
-  ...(process.env.NODE_ENV === "development"
-    ? {
-        kougo: {
-          title: "Colloquial Japanese",
-          shortTitle: "Kōgo",
-          year: "1955",
-          label: "口語訳",
-        },
-      }
-    : {}),
-  taisho: {
-    title: "Taishō Revision",
-    shortTitle: "Taishō",
-    year: "1917",
-    label: "大正改訳",
-  },
-  meiji: {
-    title: "Meiji Translation",
-    shortTitle: "Meiji",
-    year: "1880",
-    label: "明治元訳",
-  },
-} as const;
-
-const selectorClass =
-  "inline-flex rounded-lg border border-border/70 bg-muted/80 p-0.5";
-const optionClass =
-  "min-h-9 rounded-md px-2.5 text-sm font-medium transition-colors text-muted-foreground hover:text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-xs sm:px-3";
-
 export function Reader({ data }: { data: ChapterPageData }) {
   const {
     book,
@@ -145,12 +109,8 @@ export function Reader({ data }: { data: ChapterPageData }) {
     previous,
     next,
   } = data;
-  const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
 
-  const [range, setRange] = useState<{ start: number; end: number } | null>(
-    null,
-  );
   const [word, setWord] = useState<Concordance>();
   const [editionId, setEditionId] = useState<Edition["id"]>(data.edition.id);
 
@@ -309,17 +269,14 @@ export function Reader({ data }: { data: ChapterPageData }) {
         ? meijiEdition
         : data.edition;
 
-  const startRange = useCallback((start: number, end = start) => {
-    setRange({ start, end });
-  }, []);
-  const selectedRange = useMemo(() => {
-    if (!range) return null;
-    const matches = edition.paragraphs
-      .flat()
-      .filter((v) => v.n <= range.end && (v.end ?? v.n) >= range.start);
-    const last = matches.at(-1);
-    return last ? { start: matches[0].n, end: last.end ?? last.n } : null;
-  }, [range, edition]);
+  const {
+    setRange,
+    startRange,
+    clearRange,
+    selectedRange,
+    setRangeEnd,
+    closeRange,
+  } = usePassageSelection(edition);
   const grammarEntry = activeGloss?.glossKey.startsWith("grammar:")
     ? grammar[activeGloss.glossKey.slice(8)]
     : undefined;
@@ -504,6 +461,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
     pendingVerseRef,
     setActiveVerseImperative,
     totalVerses,
+    setRange,
   ]);
 
   // Preserve reading position across typography/edition/layout changes
@@ -710,189 +668,75 @@ export function Reader({ data }: { data: ChapterPageData }) {
     return () => window.clearTimeout(timer);
   }, [copyToast]);
 
-  // Keyboard shortcuts for verse-by-verse and chapter-by-chapter reading
-  useLayoutEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.isComposing ||
-        (event.target instanceof Element &&
-          event.target.closest('[role="menu"]:not([data-ending-style])')) ||
-        document.querySelector(
-          '[role="menu"][data-open]:not([data-ending-style])',
-        )
-      )
-        return;
+  const openSearch = useCallback(() => {
+    setSearchMounted(true);
+    setSearchOpen(true);
+  }, []);
 
-      // Cmd/Ctrl+K opens full-text search from anywhere
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        !event.altKey &&
-        event.key.toLowerCase() === "k"
-      ) {
-        event.preventDefault();
-        setSearchMounted(true);
-        setSearchOpen(true);
-        return;
-      }
+  const openLibrary = useCallback(() => {
+    setLibraryMounted(true);
+    setLibraryOpen(true);
+  }, []);
 
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable ||
-          target.closest('[data-slot="popover-content"][data-open]') ||
-          target.closest('[role="dialog"][data-open]'))
-      ) {
-        return;
-      }
+  const openShortcuts = useCallback(() => {
+    setShortcutsMounted(true);
+    setShortcutsOpen(true);
+  }, []);
 
-      if (event.key === "j" || event.key === "k") {
-        event.preventDefault();
-        setActiveGloss(null);
-        const current = activeVerseRef.current;
-        const currentIndex = verseRanges.findIndex(
-          (range) => current >= range.start && current <= range.end,
-        );
-        const delta = event.key === "j" ? 1 : -1;
-        const targetIndex =
-          currentIndex === -1
-            ? 0
-            : Math.max(
-                0,
-                Math.min(verseRanges.length - 1, currentIndex + delta),
-              );
-        const targetRange = verseRanges[targetIndex];
-        if (targetRange) {
-          jumpToVerse(targetRange.start);
-          findVerseAnchor(targetRange.start)
-            ?.querySelector<HTMLButtonElement>(".ja-verse-mark .verse-mark")
-            ?.focus({ preventScroll: true });
-        }
-      } else if (event.key === "[" && previous) {
-        event.preventDefault();
-        router.push(chapterHref(previous.book, previous.chapter, linkEdition));
-      } else if (event.key === "]" && next) {
-        event.preventDefault();
-        router.push(chapterHref(next.book, next.chapter, linkEdition));
-      } else if (event.key === "/") {
-        event.preventDefault();
-        setSearchMounted(true);
-        setSearchOpen(true);
-      } else if (event.key === "g") {
-        event.preventDefault();
-        navTriggerRef.current?.click();
-      } else if (event.key === "c") {
-        event.preventDefault();
-        copyActiveVerse();
-      } else if (event.key === "v") {
-        event.preventDefault();
-        setLibraryMounted(true);
-        setLibraryOpen(true);
-      } else if (event.key === "t") {
-        event.preventDefault();
-        setTheme(resolvedTheme === "dark" ? "light" : "dark");
-      } else if (event.key === "?") {
-        event.preventDefault();
-        setShortcutsMounted(true);
-        setShortcutsOpen(true);
-      } else if (event.key === "p") {
-        event.preventDefault();
-        toggleEnglish();
-      } else if (hasFurigana && event.key === "f") {
-        event.preventDefault();
-        toggleFurigana();
-      } else if (hasEditions && event.key === "e") {
-        event.preventDefault();
-        chooseEdition(
-          editionIds[(editionIds.indexOf(editionId) + 1) % editionIds.length],
-        );
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
+  useReaderShortcuts({
     activeVerseRef,
-    chooseEdition,
-    copyActiveVerse,
-    editionId,
-    editionIds,
-    hasEditions,
-    hasFurigana,
-    jumpToVerse,
+    verseRanges,
+    previous,
     next,
     linkEdition,
-    previous,
+    navTriggerRef,
     resolvedTheme,
-    router,
     setTheme,
+    hasFurigana,
+    hasEditions,
+    editionId,
+    editionIds,
+    jumpToVerse,
+    copyActiveVerse,
     toggleEnglish,
     toggleFurigana,
-    verseRanges,
-  ]);
+    chooseEdition,
+    onClearGloss: clearGloss,
+    onOpenSearch: openSearch,
+    onOpenLibrary: openLibrary,
+    onOpenShortcuts: openShortcuts,
+  });
 
-  const currentEditionMeta = editionMeta[edition.id];
   const handleSelectVerse = useCallback(
     (v: number) => {
-      setRange(null);
+      clearRange();
       jumpToVerse(v, true);
     },
-    [jumpToVerse],
+    [clearRange, jumpToVerse],
   );
 
   const parallelLabel = translations[translation];
 
   const translationSelector = (
-    <div
-      className={cn(selectorClass, "shrink-0")}
-      role="group"
-      aria-label="English translation"
-    >
-      {(Object.keys(translations) as Translation[]).map((id) => (
-        <button
-          key={id}
-          type="button"
-          className={cn(
-            optionClass,
-            verticalMode && "min-h-8 min-w-10 px-2 text-xs sm:px-2",
-          )}
-          aria-pressed={showEnglish && translation === id}
-          title={translations[id]}
-          onPointerEnter={id === "BSB" ? ensureBsb : undefined}
-          onClick={() => handleSelectTranslation(id)}
-        >
-          {id}
-        </button>
-      ))}
-    </div>
+    <TranslationSelector
+      translation={translation}
+      showEnglish={showEnglish}
+      verticalMode={verticalMode}
+      onPrefetchBsb={ensureBsb}
+      onSelectTranslation={handleSelectTranslation}
+    />
   );
-  const translationStatus =
-    showEnglish &&
-    (bsbError && translation === "BSB" ? (
-      <button
-        type="button"
-        onClick={ensureBsb}
-        className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-destructive hover:underline"
-      >
-        <ArrowClockwise aria-hidden className="size-3 shrink-0" />
-        BSB unavailable (showing KJV) — Retry
-      </button>
-    ) : bsbLoading && translation === "BSB" && !bsbChapter ? (
-      <span role="status" className="text-xs text-muted-foreground">
-        Loading BSB…
-      </span>
-    ) : (
-      !verticalMode && (
-        <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline">
-          {translations[translation]}
-        </span>
-      )
-    ));
+  const translationStatus = (
+    <TranslationStatus
+      showEnglish={showEnglish}
+      translation={translation}
+      bsbError={bsbError}
+      bsbLoading={bsbLoading}
+      hasBsbChapter={Boolean(bsbChapter)}
+      verticalMode={verticalMode}
+      onRetryBsb={ensureBsb}
+    />
+  );
 
   const chapterPickerNav = (
     <nav
@@ -927,152 +771,54 @@ export function Reader({ data }: { data: ChapterPageData }) {
         Skip to scripture
       </a>
 
-      {/* Sticky editorial header */}
-      <header className="sticky top-0 z-30 border-b border-border/75 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
-          {/* Left: Title + live synced chapter/verse navigator */}
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <Link
-              href="/"
-              className="hidden shrink-0 items-baseline gap-2 whitespace-nowrap transition-opacity hover:opacity-80 sm:flex"
-              title="Seisho Study — Home"
-            >
-              <span className="font-en-serif text-base font-medium text-foreground">
-                Seisho Study
-              </span>
-              <span className="text-border" aria-hidden>
-                /
-              </span>
-            </Link>
-
-            <VerseNavigator
-              chapterCount={chapterCount}
-              book={book}
-              chapterNumber={chapterNumber}
-              activeVerseStore={activeVerseStore}
-              linkEdition={linkEdition}
-              onSelectVerse={handleSelectVerse}
-              buttonRef={navTriggerRef}
-            />
-          </div>
-
-          {/* Right: Search + desktop tools + mobile hamburger menu */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <Button
-              ref={searchTriggerRef}
-              variant="outline"
-              size="icon"
-              className="size-10 sm:size-8.5"
-              aria-label="Search Japanese or English scripture"
-              title="Search scripture (/ or ⌘K)"
-              onPointerEnter={() => setSearchMounted(true)}
-              onClick={() => {
-                setSearchMounted(true);
-                setSearchOpen(true);
-              }}
-            >
-              <MagnifyingGlass aria-hidden className="size-4 sm:size-3.5" />
-            </Button>
-
-            <div className="hidden items-center gap-2 sm:flex">
-              <Button
-                ref={libraryTriggerRef}
-                variant="outline"
-                size="icon"
-                className="relative size-8.5"
-                aria-label="Study library — bookmarks, vocabulary, and offline books"
-                title="Study library (v)"
-                onPointerEnter={() => setLibraryMounted(true)}
-                onClick={() => {
-                  setLibraryMounted(true);
-                  setLibraryOpen(true);
-                }}
-              >
-                <BookBookmark aria-hidden className="size-3.5" />
-                {studyCount > 0 && (
-                  <span
-                    aria-hidden
-                    className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold text-primary-foreground tabular-nums"
-                  >
-                    {studyCount}
-                  </span>
-                )}
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                aria-pressed={showEnglish}
-                aria-label={`${showEnglish ? "Hide" : "Show"} ${parallelLabel} parallel column`}
-                title={`${showEnglish ? "Hide" : "Show"} parallel column (p)`}
-                className="parallel-toggle h-8.5 gap-1.5 px-2.5 text-xs font-medium"
-                onClick={toggleEnglish}
-              >
-                <Columns aria-hidden className="size-3.5" />
-                <span>Parallel</span>
-              </Button>
-
-              <FontSettings
-                hasStudyAids={hasStudyAids}
-                hasFurigana={hasFurigana}
-                hasEditions={hasEditions}
-                step={fontStep}
-                onStep={changeFontStep}
-                face={fontFace}
-                onFace={changeFontFace}
-                showFurigana={showFurigana}
-                unknownOnly={unknownOnly}
-                onUnknownOnly={() => {
-                  snapshotVerse();
-                  toggleUnknownOnly();
-                }}
-                onToggleFurigana={toggleFurigana}
-                showGlossHints={showGlossHints}
-                onToggleGlossHints={toggleGlossHints}
-                verticalMode={verticalMode}
-                onToggleVerticalMode={toggleBook}
-              />
-
-              <ThemeToggle />
-            </div>
-
-            <Button
-              ref={mobileMenuTriggerRef}
-              variant="outline"
-              size="icon"
-              className="relative size-10 sm:hidden"
-              aria-label="Open reader menu"
-              aria-expanded={mobileMenuOpen}
-              aria-haspopup="dialog"
-              onPointerEnter={() => setMobileMenuMounted(true)}
-              onClick={() => {
-                setMobileMenuMounted(true);
-                setMobileMenuOpen(true);
-              }}
-            >
-              <List aria-hidden className="size-4.5" />
-              {studyCount > 0 && (
-                <span
-                  aria-hidden
-                  className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary"
-                />
-              )}
-            </Button>
-          </div>
-        </div>
-
-        {/* Reading progress hairline */}
-        <div className="h-[2px] w-full bg-transparent" aria-hidden>
-          <div
-            ref={progressBarRef}
-            className={cn(
-              "reader-progress h-full w-full bg-primary/70 will-change-transform",
-              verticalMode ? "origin-right" : "origin-left",
-            )}
-            style={{ transform: "scaleX(0)" }}
-          />
-        </div>
-      </header>
+      <ReaderHeader
+        book={book}
+        chapterNumber={chapterNumber}
+        chapterCount={chapterCount}
+        linkEdition={linkEdition}
+        activeVerseStore={activeVerseStore}
+        onSelectVerse={handleSelectVerse}
+        navTriggerRef={navTriggerRef}
+        searchTriggerRef={searchTriggerRef}
+        libraryTriggerRef={libraryTriggerRef}
+        mobileMenuTriggerRef={mobileMenuTriggerRef}
+        progressBarRef={progressBarRef}
+        studyCount={studyCount}
+        showEnglish={showEnglish}
+        parallelLabel={parallelLabel}
+        mobileMenuOpen={mobileMenuOpen}
+        verticalMode={verticalMode}
+        onPrefetchSearch={() => setSearchMounted(true)}
+        onOpenSearch={openSearch}
+        onPrefetchLibrary={() => setLibraryMounted(true)}
+        onOpenLibrary={openLibrary}
+        onToggleEnglish={toggleEnglish}
+        onPrefetchMobileMenu={() => setMobileMenuMounted(true)}
+        onOpenMobileMenu={() => {
+          setMobileMenuMounted(true);
+          setMobileMenuOpen(true);
+        }}
+        fontSettings={{
+          hasStudyAids,
+          hasFurigana,
+          hasEditions,
+          step: fontStep,
+          onStep: changeFontStep,
+          face: fontFace,
+          onFace: changeFontFace,
+          showFurigana,
+          unknownOnly,
+          onUnknownOnly: () => {
+            snapshotVerse();
+            toggleUnknownOnly();
+          },
+          onToggleFurigana: toggleFurigana,
+          showGlossHints,
+          onToggleGlossHints: toggleGlossHints,
+          verticalMode,
+          onToggleVerticalMode: toggleBook,
+        }}
+      />
 
       <div className="reader-stage nami">
         <main
@@ -1114,156 +860,25 @@ export function Reader({ data }: { data: ChapterPageData }) {
           </section>
 
           <div className="mt-4">
-            <div className="reader-controls-bar flex max-[480px]:grid max-[480px]:grid-cols-[auto_auto] flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-              <div
-                className={cn(
-                  "reader-ja-controls flex min-w-0 flex-wrap items-center gap-2",
-                  verticalMode ? "min-w-0" : "max-[480px]:contents md:pl-9",
-                )}
-              >
-                {hasEditions ? (
-                  <div
-                    className={cn(selectorClass, "shrink-0")}
-                    role="group"
-                    aria-label="Japanese Bible edition"
-                  >
-                    {editionIds.map((id) => (
-                      <button
-                        key={id}
-                        type="button"
-                        className={optionClass}
-                        aria-pressed={id === editionId}
-                        aria-label={`${editionMeta[id]?.title} (${editionMeta[id]?.label}), ${id === data.edition.id ? data.edition.year : editionMeta[id]?.year}`}
-                        onPointerEnter={
-                          hasMeijiAlternative && id === "meiji"
-                            ? ensureMeiji
-                            : undefined
-                        }
-                        onClick={() => chooseEdition(id)}
-                      >
-                        {editionMeta[id]?.shortTitle}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="shrink-0 text-sm font-medium">
-                    {currentEditionMeta?.shortTitle} {edition.year}
-                  </span>
-                )}
-                {!verticalMode && (
-                  <div
-                    role="group"
-                    aria-label="Japanese writing direction"
-                    className={cn(
-                      selectorClass,
-                      "print-hidden shrink-0 max-[480px]:col-span-full max-[480px]:row-start-2 max-[480px]:justify-self-center",
-                    )}
-                  >
-                    {[false, true].map((vertical) => (
-                      <button
-                        key={String(vertical)}
-                        type="button"
-                        aria-label={
-                          vertical
-                            ? "Vertical Japanese (縦書き)"
-                            : "Horizontal Japanese (横書き)"
-                        }
-                        aria-pressed={verticalMode === vertical}
-                        title={
-                          vertical
-                            ? "Read Japanese vertically"
-                            : "Read Japanese horizontally"
-                        }
-                        onClick={() => {
-                          if (verticalMode !== vertical) toggleBook();
-                        }}
-                        className={cn(
-                          optionClass,
-                          "inline-flex w-10 items-center justify-center px-0 sm:px-0",
-                        )}
-                      >
-                        <TextAlignLeft
-                          aria-hidden
-                          className={cn("size-5", vertical && "rotate-90")}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {editionError && editionId === "meiji" ? (
-                  <button
-                    type="button"
-                    onClick={ensureMeiji}
-                    className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-destructive hover:underline"
-                  >
-                    <ArrowClockwise aria-hidden className="size-3 shrink-0" />
-                    Meiji failed to load — Retry
-                  </button>
-                ) : (
-                  <span
-                    className="hidden min-w-0 truncate text-sm text-muted-foreground lg:inline"
-                    lang="ja"
-                  >
-                    {editionLoading && linkEdition === "meiji"
-                      ? "読み込み中…"
-                      : edition.label}
-                    {hasEditions &&
-                      !(editionLoading && linkEdition === "meiji") &&
-                      ` (${edition.year})`}
-                  </span>
-                )}
-              </div>
-
-              {verticalMode && chapterPickerNav}
-
-              {verticalMode && (
-                <div
-                  role="group"
-                  aria-label="Japanese writing direction"
-                  className={cn(
-                    selectorClass,
-                    "reader-direction-controls print-hidden shrink-0",
-                  )}
-                >
-                  {[false, true].map((vertical) => (
-                    <button
-                      key={String(vertical)}
-                      type="button"
-                      aria-label={
-                        vertical
-                          ? "Vertical Japanese (縦書き)"
-                          : "Horizontal Japanese (横書き)"
-                      }
-                      aria-pressed={verticalMode === vertical}
-                      title={
-                        vertical
-                          ? "Read Japanese vertically"
-                          : "Read Japanese horizontally"
-                      }
-                      onClick={() => {
-                        if (verticalMode !== vertical) toggleBook();
-                      }}
-                      className={cn(
-                        optionClass,
-                        "inline-flex w-10 items-center justify-center px-0 sm:px-0",
-                      )}
-                    >
-                      <TextAlignLeft
-                        aria-hidden
-                        className={cn("size-5", vertical && "rotate-90")}
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {!verticalMode && (
-                <div className="reader-en-controls flex min-w-0 items-center gap-3">
-                  {translationSelector}
-                  {translationStatus}
-                </div>
-              )}
-            </div>
+            <ReaderControlsBar
+              hasEditions={hasEditions}
+              hasMeijiAlternative={hasMeijiAlternative}
+              editionIds={editionIds}
+              editionId={editionId}
+              defaultEditionId={data.edition.id}
+              defaultEditionYear={data.edition.year}
+              edition={edition}
+              linkEdition={linkEdition}
+              editionLoading={editionLoading}
+              editionError={editionError}
+              verticalMode={verticalMode}
+              onPrefetchMeiji={ensureMeiji}
+              onChooseEdition={chooseEdition}
+              onToggleVerticalMode={toggleBook}
+              chapterPickerNav={chapterPickerNav}
+              translationSelector={translationSelector}
+              translationStatus={translationStatus}
+            />
 
             {process.env.NODE_ENV === "development" &&
               preview &&
@@ -1316,7 +931,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                       (n.end ?? n.verse) === selectedRange.end,
                   )?.text
                 }
-                onEnd={(end) => setRange({ ...selectedRange, end })}
+                onEnd={setRangeEnd}
                 onSave={(text, snippet) =>
                   saveNote({
                     book,
@@ -1333,17 +948,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 onHighlight={(rows, color) =>
                   highlightRange(book, chapterNumber, rows, color)
                 }
-                onClose={() => {
-                  setRange(null);
-                  if (location.hash.includes("-"))
-                    history.replaceState(
-                      history.state,
-                      "",
-                      location.pathname +
-                        location.search +
-                        verseHash(selectedRange.start),
-                    );
-                }}
+                onClose={closeRange}
               />
             )}
             <div className={verticalMode ? "book-sheet" : undefined}>

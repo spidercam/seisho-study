@@ -1,20 +1,16 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import {
-  ArrowClockwise,
-  ArrowRight,
-  MagnifyingGlass,
-  X,
-} from "@phosphor-icons/react/ssr";
-import Link from "next/link";
+import { MagnifyingGlass, X } from "@phosphor-icons/react/ssr";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HighlightedText } from "@/components/highlighted-text";
 import { SearchResultsSkeleton } from "@/components/search-results-skeleton";
-import { Skeleton } from "@/components/ui/skeleton";
-import japaneseNames from "@/data/japanese-book-names.json";
+import {
+  SearchBookBreakdown,
+  SearchFilterBar,
+  SearchHitList,
+} from "@/components/search-shared";
 import verseCounts from "@/data/verse-counts.json";
 import type { Concordance, MatchMode } from "@/hooks/use-scripture-search";
 import {
@@ -30,7 +26,6 @@ import {
   testaments,
   verseHash,
 } from "@/lib/chapter";
-import { cn } from "@/lib/utils";
 export function SearchDialog({
   open,
   onClose,
@@ -205,8 +200,6 @@ export function SearchDialog({
     !referenceJump &&
     hits.length === 0 &&
     (isJaQuery || trimmedQuery.length >= 2);
-  const breakdownClass =
-    "flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border/60 bg-muted/20 px-3.5 py-2 text-[0.7rem] sm:px-4";
 
   return (
     <Dialog.Root
@@ -281,112 +274,21 @@ export function SearchDialog({
               </span>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/35 px-3.5 py-2 text-xs sm:px-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
-                role="group"
-                aria-label="Search scope"
-              >
-                {(
-                  [
-                    ["all", "All"],
-                    ["nt", "NT"],
-                    ["ot", "OT"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={scope === id}
-                    onClick={() => setScope(id)}
-                    className={cn(
-                      "rounded-md px-2 py-1 font-medium transition-colors",
-                      scope === id
-                        ? "bg-popover text-primary shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              {scope !== "ot" && (
-                <div
-                  className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
-                  role="group"
-                  aria-label="New Testament Japanese edition"
-                >
-                  {(
-                    [
-                      ["taisho", "Taishō"],
-                      ["meiji", "Meiji"],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={searchJaEdition === id}
-                      onClick={() => setSearchJaEdition(id)}
-                      className={cn(
-                        "rounded-md px-2 py-1 font-medium transition-colors",
-                        searchJaEdition === id
-                          ? "bg-popover text-primary shadow-xs"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div
-                className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
-                role="group"
-                aria-label="English translation"
-              >
-                {(["KJV", "BSB"] as const).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={searchTranslation === id}
-                    onClick={() => setSearchTranslation(id)}
-                    className={cn(
-                      "rounded-md px-2 py-1 font-medium transition-colors",
-                      searchTranslation === id
-                        ? "bg-popover text-primary shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {id}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div
-              aria-live="polite"
-              aria-atomic="true"
-              aria-busy={loading}
-              className="flex items-center gap-2 text-muted-foreground tabular-nums"
-            >
-              {referenceJump ? (
-                <span>1 passage</span>
-              ) : loadError ? (
-                <>
-                  <span>Search incomplete</span>
-                  <button
-                    type="button"
-                    onClick={retry}
-                    className="inline-flex items-center gap-1 rounded border border-border bg-popover px-2 py-0.5 font-medium text-foreground hover:bg-muted"
-                  >
-                    <ArrowClockwise aria-hidden className="size-3" />
-                    Retry
-                  </button>
-                </>
-              ) : loading ? (
+          <SearchFilterBar
+            className="sm:px-4"
+            controlsClassName="gap-2"
+            scope={scope}
+            onScopeChange={setScope}
+            searchJaEdition={searchJaEdition}
+            onSearchJaEditionChange={setSearchJaEdition}
+            searchTranslation={searchTranslation}
+            onSearchTranslationChange={setSearchTranslation}
+            loading={loading}
+            loadError={loadError}
+            onRetry={retry}
+            hasReferenceJump={Boolean(referenceJump)}
+            status={
+              loading ? (
                 <span>
                   Loading ({totalLoaded}/{totalExpected})…
                 </span>
@@ -400,60 +302,19 @@ export function SearchDialog({
                 </span>
               ) : (
                 <span>31,102 verses</span>
-              )}
-            </div>
-          </div>
+              )
+            }
+          />
 
-          {waitingForHits && !bookBreakdown.length ? (
-            <div className={breakdownClass} aria-hidden="true">
-              {[1, 2, 3, 4, 5, 6].map((item) => (
-                <Skeleton
-                  key={item}
-                  className="h-[calc(1lh+0.375rem)] w-24 shrink-0 rounded-full"
-                />
-              ))}
-            </div>
-          ) : (
-            bookBreakdown.length > 1 && (
-              <div
-                role="group"
-                aria-label="Concordance breakdown by book"
-                className={breakdownClass}
-              >
-                <button
-                  type="button"
-                  aria-pressed={bookFilter === null}
-                  onClick={() => setBookFilter(null)}
-                  className={cn(
-                    "shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-colors",
-                    bookFilter === null
-                      ? "border-primary/40 bg-primary/10 text-primary"
-                      : "border-border bg-card text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  All ({totalMatches})
-                </button>
-                {bookBreakdown.map(({ book, count }) => (
-                  <button
-                    key={book}
-                    type="button"
-                    aria-pressed={bookFilter === book}
-                    onClick={() =>
-                      setBookFilter((prev) => (prev === book ? null : book))
-                    }
-                    className={cn(
-                      "shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-colors",
-                      bookFilter === book
-                        ? "border-primary/40 bg-primary/10 text-primary"
-                        : "border-border bg-card text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {book} ({count})
-                  </button>
-                ))}
-              </div>
-            )
-          )}
+          <SearchBookBreakdown
+            className="sm:px-4"
+            waitingForHits={waitingForHits}
+            bookBreakdown={bookBreakdown}
+            bookFilter={bookFilter}
+            totalMatches={totalMatches}
+            onSelectBook={setBookFilter}
+            ariaLabel="Concordance breakdown by book"
+          />
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3">
             {!trimmedQuery ? (
@@ -500,179 +361,47 @@ export function SearchDialog({
                   : "No matching verses found."}
               </p>
             ) : (
-              <>
-                <ul
-                  id="search-results-list"
-                  ref={listRef}
-                  aria-label="Search results"
-                  className="space-y-1"
-                >
-                  {referenceJump && (
-                    <li id="search-hit-ref">
-                      <Link
-                        href={
-                          chapterHref(
-                            referenceJump.book,
-                            referenceJump.chapter,
-                            searchJaEdition,
-                          ) + verseHash(referenceJump.verse ?? 1)
-                        }
-                        prefetch={false}
-                        aria-current={activeIndex === 0 ? "true" : undefined}
-                        onMouseEnter={() => setActiveIndex(0)}
-                        onNavigate={(event) => {
-                          onClose();
-                          const openInMeiji =
-                            searchJaEdition === "meiji" &&
-                            testamentFor(referenceJump.book) === testaments[1];
-                          if (
-                            referenceJump.book === currentBook &&
-                            referenceJump.chapter === currentChapter &&
-                            openInMeiji === preferMeiji
-                          ) {
-                            event.preventDefault();
-                            onSelectVerse(referenceJump.verse ?? 1);
-                          }
-                        }}
-                        className={cn(
-                          "flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5 transition-colors focus-visible:outline-none",
-                          activeIndex === 0
-                            ? "bg-primary/10 ring-1 ring-primary/40"
-                            : "hover:bg-primary/10",
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <span className="text-[0.65rem] font-semibold tracking-wider text-primary uppercase">
-                            Jump to passage
-                          </span>
-                          <p className="mt-0.5 text-sm font-semibold text-foreground">
-                            {referenceJump.book} {referenceJump.chapter}
-                            {referenceJump.verse !== undefined
-                              ? `:${referenceJump.verse}`
-                              : ""}
-                            <span
-                              lang="ja"
-                              className="ml-2 font-serif text-xs font-normal text-muted-foreground"
-                            >
-                              {japaneseNames[referenceJump.book]}
-                            </span>
-                          </p>
-                        </div>
-                        <ArrowRight
-                          aria-hidden
-                          className="size-4 shrink-0 text-primary"
-                        />
-                      </Link>
-                    </li>
-                  )}
-
-                  {hits.map((hit, idx) => {
-                    const isSameChapter =
-                      hit.book === currentBook &&
-                      hit.chapter === currentChapter &&
-                      hit.openInMeiji === preferMeiji;
-                    const verseLabel = hit.endVerse
-                      ? `${hit.verse}–${hit.endVerse}`
-                      : String(hit.verse);
-                    const selected = idx === activeIndex;
-
-                    return (
-                      <li
-                        key={`${hit.book}-${hit.chapter}-${hit.verse}`}
-                        id={`search-hit-${idx}`}
-                      >
-                        <Link
-                          href={
-                            chapterHref(
-                              hit.book,
-                              hit.chapter,
-                              hit.openInMeiji ? "meiji" : undefined,
-                            ) + verseHash(hit.verse)
-                          }
-                          prefetch={false}
-                          aria-current={selected ? "true" : undefined}
-                          onMouseEnter={() => setActiveIndex(idx)}
-                          onNavigate={(event) => {
-                            onClose();
-                            if (isSameChapter) {
-                              event.preventDefault();
-                              onSelectVerse(hit.verse);
-                            }
-                          }}
-                          className={cn(
-                            "block rounded-xl px-3 py-2.5 transition-colors focus-visible:outline-none",
-                            selected
-                              ? "bg-muted/90 ring-1 ring-primary/30"
-                              : "hover:bg-muted/75 focus-visible:bg-muted/80",
-                          )}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-primary">
-                              {hit.book} {hit.chapter}:{verseLabel}
-                            </span>
-                            {hit.matchedIn === "reading" && (
-                              <span className="rounded bg-secondary px-1.5 py-0.5 text-[0.65rem] font-medium text-secondary-foreground">
-                                Reading match
-                              </span>
-                            )}
-                          </div>
-                          <p
-                            lang="ja"
-                            className="mt-1 line-clamp-2 font-serif text-sm leading-relaxed text-foreground"
-                          >
-                            <HighlightedText
-                              text={hit.ja}
-                              terms={
-                                hit.matchedWord
-                                  ? [hit.matchedWord]
-                                  : hit.matchedIn === "ja"
-                                    ? searchTerms
-                                    : []
-                              }
-                            />
-                          </p>
-                          {hit.readingMatch && (
-                            <p
-                              lang="ja"
-                              className="mt-0.5 line-clamp-1 font-serif text-xs text-muted-foreground"
-                            >
-                              <HighlightedText
-                                text={hit.readingMatch}
-                                terms={searchTerms}
-                              />
-                            </p>
-                          )}
-                          <p
-                            lang="en"
-                            className={cn(
-                              "mt-0.5 line-clamp-2 font-en-serif text-xs leading-relaxed text-muted-foreground",
-                              // Match the first English skeleton even when the excerpt fits on one line.
-                              idx === 0 && !isJaQuery && "min-h-[2lh]",
-                            )}
-                          >
-                            <HighlightedText
-                              text={hit.en}
-                              terms={hit.matchedIn === "en" ? searchTerms : []}
-                            />
-                          </p>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                {truncated && (
-                  <div className="mt-2 flex justify-center pb-1">
-                    <button
-                      type="button"
-                      onClick={showMore}
-                      className="rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-muted"
-                    >
-                      Show more matches
-                    </button>
-                  </div>
-                )}
-              </>
+              <SearchHitList
+                listRef={listRef}
+                listId="search-results-list"
+                idPrefix="search-hit"
+                itemPaddingClassName="px-3"
+                firstEnglishMinHeightClassName="min-h-[2lh]"
+                referenceJump={referenceJump}
+                searchJaEdition={searchJaEdition}
+                hits={hits}
+                activeIndex={activeIndex}
+                onHoverIndex={setActiveIndex}
+                searchTerms={searchTerms}
+                isJaQuery={isJaQuery}
+                truncated={truncated}
+                onShowMore={showMore}
+                onNavigateReference={(event, ref) => {
+                  onClose();
+                  const openInMeiji =
+                    searchJaEdition === "meiji" &&
+                    testamentFor(ref.book) === testaments[1];
+                  if (
+                    ref.book === currentBook &&
+                    ref.chapter === currentChapter &&
+                    openInMeiji === preferMeiji
+                  ) {
+                    event.preventDefault();
+                    onSelectVerse(ref.verse ?? 1);
+                  }
+                }}
+                onNavigateHit={(event, hit) => {
+                  onClose();
+                  if (
+                    hit.book === currentBook &&
+                    hit.chapter === currentChapter &&
+                    hit.openInMeiji === preferMeiji
+                  ) {
+                    event.preventDefault();
+                    onSelectVerse(hit.verse);
+                  }
+                }}
+              />
             )}
           </div>
         </Dialog.Popup>
