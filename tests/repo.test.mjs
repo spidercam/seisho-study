@@ -20,7 +20,6 @@ import {
   chapterPath,
   expandGloss,
   findMatchingJaVerse,
-  getAlignedSecondaryVerses,
   matchEnglishVerse,
   normalizeForHighlight,
   normalizeJapaneseSearch,
@@ -133,41 +132,6 @@ describe("chapter helpers", () => {
       assert.deepEqual(findMatchingJaVerse(jaVerses, verse), jaVerses[1]);
     }
     assert.deepEqual(findMatchingJaVerse(jaVerses, 5), jaVerses[2]);
-  });
-
-  it("aligns Taisho and Meiji verses across split and combined ranges", () => {
-    // Primary split (1, 2) vs Secondary combined (1-2)
-    const secondaryCombined = [
-      { n: 1, end: 2, t: ["combined"] },
-      { n: 3, t: ["v3"] },
-    ];
-    assert.deepEqual(
-      getAlignedSecondaryVerses({ n: 1, t: ["p1"] }, secondaryCombined),
-      { verses: [{ n: 1, end: 2, t: ["combined"] }] },
-    );
-    assert.deepEqual(
-      getAlignedSecondaryVerses({ n: 2, t: ["p2"] }, secondaryCombined),
-      { verses: [], continuedFrom: 1 },
-    );
-    assert.deepEqual(
-      getAlignedSecondaryVerses({ n: 3, t: ["p3"] }, secondaryCombined),
-      { verses: [{ n: 3, t: ["v3"] }] },
-    );
-
-    // Primary combined (5-6) vs Secondary split (5, 6)
-    const secondarySplit = [
-      { n: 5, t: ["s5"] },
-      { n: 6, t: ["s6"] },
-    ];
-    assert.deepEqual(
-      getAlignedSecondaryVerses({ n: 5, end: 6, t: ["p5-6"] }, secondarySplit),
-      {
-        verses: [
-          { n: 5, t: ["s5"] },
-          { n: 6, t: ["s6"] },
-        ],
-      },
-    );
   });
 
   it("reuses normalized chapters without mixing editions or reading rules", () => {

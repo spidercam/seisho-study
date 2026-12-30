@@ -282,37 +282,6 @@ export function findMatchingJaVerse(
   return candidate ?? jaVerses[0];
 }
 
-export type AlignedSecondaryVerses = {
-  verses: CompactVerse[];
-  continuedFrom?: number;
-};
-
-export function getAlignedSecondaryVerses(
-  primaryVerse: CompactVerse,
-  secondaryVerses: readonly CompactVerse[],
-): AlignedSecondaryVerses {
-  const primaryStart = primaryVerse.n;
-  const primaryEnd = primaryVerse.end ?? primaryVerse.n;
-  const overlapping: CompactVerse[] = [];
-
-  for (const candidate of secondaryVerses) {
-    const start = candidate.n;
-    const end = candidate.end ?? candidate.n;
-    if (start > primaryEnd) break;
-    if (end >= primaryStart) overlapping.push(candidate);
-  }
-
-  if (
-    overlapping.length === 1 &&
-    overlapping[0].n < primaryStart &&
-    (overlapping[0].end ?? overlapping[0].n) >= primaryStart
-  ) {
-    return { verses: [], continuedFrom: overlapping[0].n };
-  }
-
-  return { verses: overlapping };
-}
-
 // 1-to-1 kyūjitai / compatibility kanji -> shinjitai mapping (preserves string length for highlight indices)
 export const KYUJITAI_MAP: Record<string, string> = {
   亞: "亜",
@@ -1150,7 +1119,3 @@ export type ChapterPageData = {
   previous?: ChapterTarget;
   next?: ChapterTarget;
 };
-
-export function isClickable(token: Token): token is WordToken | NameToken {
-  return token.t === "word" || token.t === "name";
-}
