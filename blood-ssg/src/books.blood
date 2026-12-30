@@ -1,0 +1,79 @@
+namespace seisho_ssg.books
+
+pub struct BookMeta {
+    pub slug: str
+    pub en_name: str
+    pub ja_name: str
+    pub is_nt: bool
+}
+
+pub fn canonical_books() -> Vec<BookMeta> {
+    [
+        BookMeta { slug: "genesis", en_name: "Genesis", ja_name: "創世記", is_nt: false }
+        BookMeta { slug: "exodus", en_name: "Exodus", ja_name: "出エジプト記", is_nt: false }
+        BookMeta { slug: "leviticus", en_name: "Leviticus", ja_name: "レビ記", is_nt: false }
+        BookMeta { slug: "numbers", en_name: "Numbers", ja_name: "民数記", is_nt: false }
+        BookMeta { slug: "deuteronomy", en_name: "Deuteronomy", ja_name: "申命記", is_nt: false }
+        BookMeta { slug: "joshua", en_name: "Joshua", ja_name: "ヨシュア記", is_nt: false }
+        BookMeta { slug: "judges", en_name: "Judges", ja_name: "士師記", is_nt: false }
+        BookMeta { slug: "ruth", en_name: "Ruth", ja_name: "ルツ記", is_nt: false }
+        BookMeta { slug: "1-samuel", en_name: "1 Samuel", ja_name: "サムエル記上", is_nt: false }
+        BookMeta { slug: "2-samuel", en_name: "2 Samuel", ja_name: "サムエル記下", is_nt: false }
+        BookMeta { slug: "1-kings", en_name: "1 Kings", ja_name: "列王紀上", is_nt: false }
+        BookMeta { slug: "2-kings", en_name: "2 Kings", ja_name: "列王紀下", is_nt: false }
+        BookMeta { slug: "1-chronicles", en_name: "1 Chronicles", ja_name: "歴代志上", is_nt: false }
+        BookMeta { slug: "2-chronicles", en_name: "2 Chronicles", ja_name: "歴代志下", is_nt: false }
+        BookMeta { slug: "ezra", en_name: "Ezra", ja_name: "エズラ記", is_nt: false }
+        BookMeta { slug: "nehemiah", en_name: "Nehemiah", ja_name: "ネヘミヤ記", is_nt: false }
+        BookMeta { slug: "esther", en_name: "Esther", ja_name: "エステル記", is_nt: false }
+        BookMeta { slug: "job", en_name: "Job", ja_name: "ヨブ記", is_nt: false }
+        BookMeta { slug: "psalms", en_name: "Psalms", ja_name: "詩篇", is_nt: false }
+        BookMeta { slug: "proverbs", en_name: "Proverbs", ja_name: "箴言", is_nt: false }
+        BookMeta { slug: "ecclesiastes", en_name: "Ecclesiastes", ja_name: "伝道の書", is_nt: false }
+        BookMeta { slug: "song-of-solomon", en_name: "Song of Solomon", ja_name: "雅歌", is_nt: false }
+        BookMeta { slug: "isaiah", en_name: "Isaiah", ja_name: "イザヤ書", is_nt: false }
+        BookMeta { slug: "jeremiah", en_name: "Jeremiah", ja_name: "エレミヤ書", is_nt: false }
+        BookMeta { slug: "lamentations", en_name: "Lamentations", ja_name: "哀歌", is_nt: false }
+        BookMeta { slug: "ezekiel", en_name: "Ezekiel", ja_name: "エゼキエル書", is_nt: false }
+        BookMeta { slug: "daniel", en_name: "Daniel", ja_name: "ダニエル書", is_nt: false }
+        BookMeta { slug: "hosea", en_name: "Hosea", ja_name: "ホセア書", is_nt: false }
+        BookMeta { slug: "joel", en_name: "Joel", ja_name: "ヨエル書", is_nt: false }
+        BookMeta { slug: "amos", en_name: "Amos", ja_name: "アモス書", is_nt: false }
+        BookMeta { slug: "obadiah", en_name: "Obadiah", ja_name: "オバデヤ書", is_nt: false }
+        BookMeta { slug: "jonah", en_name: "Jonah", ja_name: "ヨナ書", is_nt: false }
+        BookMeta { slug: "micah", en_name: "Micah", ja_name: "ミカ書", is_nt: false }
+        BookMeta { slug: "nahum", en_name: "Nahum", ja_name: "ナホム書", is_nt: false }
+        BookMeta { slug: "habakkuk", en_name: "Habakkuk", ja_name: "ハバクク書", is_nt: false }
+        BookMeta { slug: "zephaniah", en_name: "Zephaniah", ja_name: "ゼパニヤ書", is_nt: false }
+        BookMeta { slug: "haggai", en_name: "Haggai", ja_name: "ハガイ書", is_nt: false }
+        BookMeta { slug: "zechariah", en_name: "Zechariah", ja_name: "ゼカリヤ書", is_nt: false }
+        BookMeta { slug: "malachi", en_name: "Malachi", ja_name: "マラキ書", is_nt: false }
+        BookMeta { slug: "matthew", en_name: "Matthew", ja_name: "マタイによる福音書", is_nt: true }
+        BookMeta { slug: "mark", en_name: "Mark", ja_name: "マルコによる福音書", is_nt: true }
+        BookMeta { slug: "luke", en_name: "Luke", ja_name: "ルカによる福音書", is_nt: true }
+        BookMeta { slug: "john", en_name: "John", ja_name: "ヨハネによる福音書", is_nt: true }
+        BookMeta { slug: "acts", en_name: "Acts", ja_name: "使徒行伝", is_nt: true }
+        BookMeta { slug: "romans", en_name: "Romans", ja_name: "ローマ人への手紙", is_nt: true }
+        BookMeta { slug: "1-corinthians", en_name: "1 Corinthians", ja_name: "コリント人への第一の手紙", is_nt: true }
+        BookMeta { slug: "2-corinthians", en_name: "2 Corinthians", ja_name: "コリント人への第二の手紙", is_nt: true }
+        BookMeta { slug: "galatians", en_name: "Galatians", ja_name: "ガラテヤ人への手紙", is_nt: true }
+        BookMeta { slug: "ephesians", en_name: "Ephesians", ja_name: "エペソ人への手紙", is_nt: true }
+        BookMeta { slug: "philippians", en_name: "Philippians", ja_name: "ピリピ人への手紙", is_nt: true }
+        BookMeta { slug: "colossians", en_name: "Colossians", ja_name: "コロサイ人への手紙", is_nt: true }
+        BookMeta { slug: "1-thessalonians", en_name: "1 Thessalonians", ja_name: "テサロニケ人への第一の手紙", is_nt: true }
+        BookMeta { slug: "2-thessalonians", en_name: "2 Thessalonians", ja_name: "テサロニケ人への第二の手紙", is_nt: true }
+        BookMeta { slug: "1-timothy", en_name: "1 Timothy", ja_name: "テモテへの第一の手紙", is_nt: true }
+        BookMeta { slug: "2-timothy", en_name: "2 Timothy", ja_name: "テモテへの第二の手紙", is_nt: true }
+        BookMeta { slug: "titus", en_name: "Titus", ja_name: "テトスへの手紙", is_nt: true }
+        BookMeta { slug: "philemon", en_name: "Philemon", ja_name: "ピレモンへの手紙", is_nt: true }
+        BookMeta { slug: "hebrews", en_name: "Hebrews", ja_name: "ヘブル人への手紙", is_nt: true }
+        BookMeta { slug: "james", en_name: "James", ja_name: "ヤコブの手紙", is_nt: true }
+        BookMeta { slug: "1-peter", en_name: "1 Peter", ja_name: "ペテロの第一の手紙", is_nt: true }
+        BookMeta { slug: "2-peter", en_name: "2 Peter", ja_name: "ペテロの第二の手紙", is_nt: true }
+        BookMeta { slug: "1-john", en_name: "1 John", ja_name: "ヨハネの第一の手紙", is_nt: true }
+        BookMeta { slug: "2-john", en_name: "2 John", ja_name: "ヨハネの第二の手紙", is_nt: true }
+        BookMeta { slug: "3-john", en_name: "3 John", ja_name: "ヨハネの第三の手紙", is_nt: true }
+        BookMeta { slug: "jude", en_name: "Jude", ja_name: "ユダの書", is_nt: true }
+        BookMeta { slug: "revelation", en_name: "Revelation", ja_name: "ヨハネの黙示録", is_nt: true }
+    ]
+}

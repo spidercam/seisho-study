@@ -24,9 +24,16 @@ pub struct Edition {
 }
 
 @derive(std.Json)
+pub struct KjvVerse {
+    pub n: u64 = 0
+    pub text: str = ""
+}
+
+@derive(std.Json)
 pub struct Chapter {
     pub number: u64 = 0
     pub editions: Vec<Edition> = []
+    pub kjv: Vec<KjvVerse> = []
 }
 
 @derive(std.Json)
@@ -37,7 +44,9 @@ pub struct BookData {
 
 pub struct BookSummary {
     pub slug: str
-    pub title: str
+    pub en_name: str
+    pub ja_name: str
+    pub is_nt: bool
     pub chapters: u64
     pub verses: u64
     pub error: str = ""
@@ -64,33 +73,88 @@ pub fn escape_html(s: str) -> str {
     out.to_str() ?? s.clone()
 }
 
-pub fn render_chapter_html(slug: str, book_title: str, ch: Chapter, total_chapters: u64) -> (str, u64) {
-    let out = std.bytes.Bytes.with_capacity(8192)
-    let title = "${escape_html(book_title)} 第${ch.number}章"
+priv struct PageHead {
+    title: str
+    desc: str
+    canonical: str
+    book_slug: str
+    chapter_num: u64
+}
+
+priv fn push_shell_head(mut out: std.bytes.Bytes, h: PageHead) {
     out.push_str("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
-    out.push_str(title)
-    out.push_str(" — Seisho Study</title><style>body{max-width:44rem;margin:2rem auto;padding:0 1rem;font:18px/1.9 serif;color:#1c1917;background:#fafaf9}nav{display:flex;justify-content:space-between;margin:1.5rem 0;font-family:system-ui,sans-serif;font-size:14px}a{color:#2563eb;text-decoration:none}sup{color:#78716c;margin-right:.25em;font-size:.75em}rt{font-size:.6em;color:#57534e}</style></head><body><nav><a href=\"/\">← All Books</a><span>")
-    out.push_str(title)
-    out.push_str("</span><span>")
-    if ch.number > 1 {
-        out.push_str("<a href=\"/${slug}/${ch.number - 1}/\">← Prev</a> ")
+    out.push_str(escape_html(h.title))
+    out.push_str(" — Seisho Study</title><meta name=\"description\" content=\"")
+    out.push_str(escape_html(h.desc))
+    out.push_str("\"><link rel=\"canonical\" href=\"https://www.seishostudy.org")
+    out.push_str(h.canonical)
+    out.push_str("\"><link rel=\"stylesheet\" href=\"/style.css\"></head><body data-book=\"")
+    out.push_str(h.book_slug)
+    out.push_str("\" data-chapter=\"${h.chapter_num}\"><header class=\"topbar\"><div class=\"topbar-group\"><a class=\"brand\" href=\"/\">聖書 Seisho Study</a><a class=\"btn\" href=\"/books/\">Books</a><a class=\"btn\" href=\"/about/\">About</a></div><div class=\"topbar-group\"><button class=\"btn\" id=\"btn-search\" type=\"button\">Search (/)</button><button class=\"btn\" id=\"btn-library\" type=\"button\">Library</button><button class=\"btn\" id=\"btn-furi\" type=\"button\" aria-pressed=\"true\">Furigana: on</button><button class=\"btn\" id=\"btn-en\" type=\"button\">EN: KJV</button><button class=\"btn\" id=\"btn-fs-dn\" type=\"button\">A-</button><button class=\"btn\" id=\"btn-fs-up\" type=\"button\">A+</button><button class=\"btn\" id=\"btn-theme\" type=\"button\">Theme: light</button></div></header><main class=\"wrap\">")
+}
+
+priv fn push_shell_foot(mut out: std.bytes.Bytes) {
+    out.push_str("<footer class=\"footer\"><span>Seisho Study — Classical Japanese Bible (文語訳聖書) + KJV / BSB · Built with Blood</span><span><a href=\"/books/\">All 66 Books</a> · <a href=\"/about/\">About</a> · <a href=\"/support/\">Support</a></span></footer></main><div class=\"modal-backdrop\" id=\"search-modal\" hidden><div class=\"modal\"><h3>Search Scripture</h3><input class=\"search-input\" id=\"search-input\" type=\"search\" placeholder=\"Search English or Japanese (e.g. grace, love)...\"><div id=\"search-results\"><p>Type at least 2 characters to search...</p></div></div></div><div class=\"modal-backdrop\" id=\"library-modal\" hidden><div class=\"modal\"><h3>Study Library</h3><div id=\"library-body\"></div></div></div><script src=\"/reader.js\" defer></script></body></html>\n")
+}
+
+pub fn render_chapter_html(
+    meta: seisho_ssg.books.BookMeta,
+    ch: Chapter,
+    prev_href: str,
+    next_href: str,
+) -> (str, u64) {
+    let out = std.bytes.Bytes.with_capacity(16384)
+    let heading = "${meta.ja_name} 第${ch.number}章"
+    let title = "${meta.en_name} ${ch.number} (${heading})"
+    let desc = "Read ${meta.en_name} chapter ${ch.number} in Classical Japanese (${meta.ja_name}) alongside KJV and BSB with interactive furigana and word glosses."
+    push_shell_head(mut out, PageHead { title: title, desc: desc, canonical: "/${meta.slug}/${ch.number}/", book_slug: meta.slug.clone(), chapter_num: ch.number })
+
+    out.push_str("<div class=\"chapter-head\"><div><h1>")
+    out.push_str(escape_html(heading))
+    out.push_str("</h1><div class=\"chapter-sub\"><a href=\"/${meta.slug}/\">")
+    out.push_str(escape_html(meta.en_name))
+    out.push_str("</a> · Chapter ${ch.number}</div></div>")
+
+    if ch.editions.len() > 1 {
+        out.push_str("<select class=\"btn\" id=\"sel-edition\" aria-label=\"Japanese Edition\">")
+        for ed in ch.editions {
+            out.push_str("<option value=\"")
+            out.push_str(escape_html(ed.id))
+            out.push_str("\">")
+            out.push_str(escape_html(ed.label))
+            out.push_str(" (")
+            out.push_str(escape_html(ed.year))
+            out.push_str(")</option>")
+        }
+        out.push_str("</select>")
     }
-    if ch.number < total_chapters {
-        out.push_str("<a href=\"/${slug}/${ch.number + 1}/\">Next →</a>")
-    }
-    out.push_str("</span></nav><main><article><h1>")
-    out.push_str(title)
-    out.push_str("</h1>")
+    out.push_str("</div>")
 
     let verse_count = 0u64
-    if !ch.editions.is_empty() {
-        let ed = ch.editions[0]
+    let ed_idx = 0u64
+    for ed in ch.editions {
+        if ed_idx == 0 {
+            out.push_str("<section class=\"edition-pane\" data-edition=\"")
+        } else {
+            out.push_str("<section class=\"edition-pane\" hidden data-edition=\"")
+        }
+        out.push_str(escape_html(ed.id))
+        out.push_str("\">")
+
         for para in ed.paragraphs {
-            out.push_str("<p>")
             for v in para {
-                verse_count += 1
-                out.push_str("<span id=\"v${v.n}\"><sup>${v.n}</sup>")
+                if ed_idx == 0 {
+                    verse_count += 1
+                }
+                let ref_id = "${meta.slug}:${ch.number}:${v.n}"
+                out.push_str("<div class=\"verse-row\" id=\"v${v.n}\" data-ref=\"${ref_id}\"><div class=\"v-ja\"><span class=\"v-num\" data-ref=\"${ref_id}\" title=\"Bookmark verse\">${v.n}</span>")
                 for tok in v.tokens {
+                    let has_gloss = !tok.g.is_empty()
+                    if has_gloss {
+                        out.push_str("<span class=\"tok\" data-g=\"")
+                        out.push_str(escape_html(tok.g))
+                        out.push_str("\">")
+                    }
                     if !tok.r.is_empty() {
                         out.push_str("<ruby>")
                         out.push_str(escape_html(tok.s))
@@ -100,75 +164,222 @@ pub fn render_chapter_html(slug: str, book_title: str, ch: Chapter, total_chapte
                     } else {
                         out.push_str(escape_html(tok.s))
                     }
+                    if has_gloss {
+                        out.push_str("</span>")
+                    }
                 }
-                out.push_str("</span> ")
+                out.push_str("</div><div class=\"v-en\" data-v=\"${v.n}\" data-kjv=\"")
+                let kjv_text = if v.n > 0 && v.n <= ch.kjv.len() {
+                    ch.kjv[v.n - 1].text.clone()
+                } else {
+                    ""
+                }
+                let kjv_esc = escape_html(kjv_text)
+                out.push_str(kjv_esc)
+                out.push_str("\">")
+                out.push_str(kjv_esc)
+                out.push_str("</div></div>")
             }
-            out.push_str("</p>")
         }
+        out.push_str("</section>")
+        ed_idx += 1
     }
 
-    out.push_str("</article></main></body></html>\n")
-    let html = out.to_str() ?? ""
-    (html, verse_count)
+    out.push_str("<nav class=\"chap-nav\">")
+    if !prev_href.is_empty() {
+        out.push_str("<a id=\"nav-prev\" class=\"btn\" href=\"${prev_href}\">← Previous Chapter</a>")
+    } else {
+        out.push_str("<span></span>")
+    }
+    out.push_str("<a class=\"btn\" href=\"/${meta.slug}/\">Chapters</a>")
+    if !next_href.is_empty() {
+        out.push_str("<a id=\"nav-next\" class=\"btn\" href=\"${next_href}\">Next Chapter →</a>")
+    } else {
+        out.push_str("<span></span>")
+    }
+    out.push_str("</nav>")
+
+    push_shell_foot(mut out)
+    (out.to_str() ?? "", verse_count)
 }
 
-priv fn build_book(data_dir: str, out_dir: str, filename: str) -> BookSummary needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    let slug = filename[0..filename.len() - 5].clone()
-    let raw = std.sys.Fs.read_text("${data_dir}/${filename}")?
+priv fn render_book_page(meta: seisho_ssg.books.BookMeta, chapters: u64) -> str {
+    let out = std.bytes.Bytes.with_capacity(4096)
+    let title = "${meta.en_name} (${meta.ja_name})"
+    push_shell_head(mut out, PageHead { title: title, desc: "Browse all ${chapters} chapters of ${meta.en_name} (${meta.ja_name}).", canonical: "/${meta.slug}/", book_slug: meta.slug.clone(), chapter_num: 0 })
+    out.push_str("<h1>")
+    out.push_str(escape_html(meta.ja_name))
+    out.push_str(" <small class=\"chapter-sub\">")
+    out.push_str(escape_html(meta.en_name))
+    out.push_str("</small></h1><div class=\"chap-grid\">")
+    let c = 1u64
+    while c <= chapters {
+        out.push_str("<a href=\"/${meta.slug}/${c}/\">${c}</a>")
+        c += 1
+    }
+    out.push_str("</div>")
+    push_shell_foot(mut out)
+    out.to_str() ?? ""
+}
+
+priv fn build_book(
+    data_dir: str,
+    out_dir: str,
+    meta: seisho_ssg.books.BookMeta,
+    prev_book_slug: str,
+    next_book_slug: str,
+) -> BookSummary needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let raw = std.sys.Fs.read_text("${data_dir}/${meta.slug}.json")?
     let book = std.json.decode<BookData>(raw)?
     let total = book.chapters.len()
     let verses = 0u64
+
+    std.sys.Fs.make_dir_all("${out_dir}/${meta.slug}")?
+    std.sys.Fs.write_atomic("${out_dir}/${meta.slug}/index.html", render_book_page(meta, total))?
+
     for ch in book.chapters {
-        let dir = "${out_dir}/${slug}/${ch.number}"
+        let dir = "${out_dir}/${meta.slug}/${ch.number}"
         std.sys.Fs.make_dir_all(dir)?
-        let rendered = render_chapter_html(slug, book.book, ch, total)
+        let prev_href = if ch.number > 1 {
+            "/${meta.slug}/${ch.number - 1}/"
+        } else if !prev_book_slug.is_empty() {
+            "/${prev_book_slug}/"
+        } else {
+            ""
+        }
+        let next_href = if ch.number < total {
+            "/${meta.slug}/${ch.number + 1}/"
+        } else if !next_book_slug.is_empty() {
+            "/${next_book_slug}/1/"
+        } else {
+            ""
+        }
+        let rendered = render_chapter_html(meta, ch, prev_href, next_href)
         verses += rendered.1
         std.sys.Fs.write_atomic("${dir}/index.html", rendered.0)?
     }
+
     BookSummary {
-        slug: slug
-        title: book.book
+        slug: meta.slug.clone()
+        en_name: meta.en_name.clone()
+        ja_name: meta.ja_name.clone()
+        is_nt: meta.is_nt
         chapters: total
         verses: verses
     }
 }
 
-pub fn build_all(data_dir: str, out_dir: str) -> (u64, u64, u64) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
-    let files: Vec<str> = []
-    for entry in std.sys.Fs.list(data_dir)? {
-        if entry.name.ends_with(".json") {
-            files.push(entry.name.clone())
+priv fn push_book_list(mut out: std.bytes.Bytes, summaries: Vec<BookSummary>, nt_only: bool) {
+    out.push_str("<ul class=\"book-grid\">")
+    for s in summaries {
+        if s.is_nt != nt_only {
+            continue
         }
+        out.push_str("<li><a class=\"book-card\" href=\"/${s.slug}/1/\"><strong>")
+        out.push_str(escape_html(s.ja_name))
+        out.push_str("</strong><span>")
+        out.push_str(escape_html(s.en_name))
+        out.push_str(" · ${s.chapters} ch</span></a></li>")
     }
+    out.push_str("</ul>")
+}
+
+pub fn build_all(data_dir: str, public_dir: str, out_dir: str) -> (u64, u64, u64) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+    let catalog = seisho_ssg.books.canonical_books()
     std.sys.Fs.make_dir_all(out_dir)?
 
-    let raw_summaries = std.tasks.par_map(files) { f =>
-        build_book(data_dir, out_dir, f) catch {
-            std.sys.IoError { .. } => BookSummary { slug: "", title: "", chapters: 0, verses: 0, error: "io error reading ${f}" }
-            std.Malformed { .. } => BookSummary { slug: "", title: "", chapters: 0, verses: 0, error: "malformed utf8 in ${f}" }
-            std.json.Bad { .. } => BookSummary { slug: "", title: "", chapters: 0, verses: 0, error: "bad json in ${f}" }
+    // Copy shared stylesheet and progressive-enhancement reader script.
+    let _ = std.sys.Fs.copy_file_with("assets/style.css", "${out_dir}/style.css", std.sys.CopyOptions {})?
+    let _ = std.sys.Fs.copy_file_with("assets/reader.js", "${out_dir}/reader.js", std.sys.CopyOptions {})?
+
+    // Copy Blood seishoscan.wasm if present in public/wasm/.
+    let wasm_src = "${public_dir}/wasm/seishoscan.wasm"
+    if std.sys.Fs.exists(wasm_src)? {
+        std.sys.Fs.make_dir_all("${out_dir}/wasm")?
+        let _ = std.sys.Fs.copy_file_with(wasm_src, "${out_dir}/wasm/seishoscan.wasm", std.sys.CopyOptions {})?
+    }
+
+    // Build all 66 canonical books in parallel.
+    let indices: Vec<u64> = []
+    let idx = 0u64
+    while idx < catalog.len() {
+        indices.push(idx)
+        idx += 1
+    }
+
+    let raw_summaries = std.tasks.par_map(indices) { i =>
+        let meta = catalog[i]
+        let prev_slug = if i > 0 { catalog[i - 1].slug.clone() } else { "" }
+        let next_slug = if i + 1 < catalog.len() { catalog[i + 1].slug.clone() } else { "" }
+        build_book(data_dir, out_dir, meta, prev_slug, next_slug) catch {
+            std.sys.IoError { .. } => BookSummary { slug: "", en_name: "", ja_name: "", is_nt: false, chapters: 0, verses: 0, error: "io error in ${meta.slug}" }
+            std.Malformed { .. } => BookSummary { slug: "", en_name: "", ja_name: "", is_nt: false, chapters: 0, verses: 0, error: "utf8 error in ${meta.slug}" }
+            std.json.Bad { .. } => BookSummary { slug: "", en_name: "", ja_name: "", is_nt: false, chapters: 0, verses: 0, error: "json error in ${meta.slug}" }
         }
     }
+
     let summaries: Vec<BookSummary> = []
+    let total_chapters = 0u64
+    let total_verses = 0u64
     for s in move raw_summaries {
         if !s.error.is_empty() {
             std.sys.Stdio.write_err_bytes("seisho-ssg warning: ${s.error}\n")?
         } else if !s.slug.is_empty() {
+            total_chapters += s.chapters
+            total_verses += s.verses
             summaries.push(move s)
         }
     }
 
-    let index = std.bytes.Bytes.with_capacity(8192)
-    index.push_str("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Seisho Study (Blood SSG)</title><style>body{max-width:48rem;margin:2rem auto;padding:0 1rem;font:16px/1.6 system-ui,sans-serif}ul{columns:3;list-style:none;padding:0}li{margin:.35rem 0}a{color:#2563eb;text-decoration:none}</style></head><body><h1>Seisho Study — 66 Books</h1><ul>")
-    let total_chapters = 0u64
-    let total_verses = 0u64
+    // Homepage (/)
+    let home = std.bytes.Bytes.with_capacity(16384)
+    push_shell_head(mut home, PageHead { title: "Classical Japanese Bible Study", desc: "Read the classical Japanese Bible (文語訳聖書) alongside KJV and BSB with interactive furigana, word glosses, and Blood WASM search.", canonical: "/", book_slug: "", chapter_num: 0 })
+    home.push_str("<h1>文語訳聖書 · Seisho Study</h1><p class=\"chapter-sub\">Study the classical Japanese Bible alongside KJV and BSB with interactive furigana, word glosses, bookmarks, and Blood WASM search.</p><div id=\"continue-reading\" style=\"margin:1rem 0\"></div><h2>New Testament (新約聖書)</h2>")
+    push_book_list(mut home, summaries, true)
+    home.push_str("<h2>Old Testament (旧約聖書)</h2>")
+    push_book_list(mut home, summaries, false)
+    push_shell_foot(mut home)
+    std.sys.Fs.write_atomic("${out_dir}/index.html", home.to_str() ?? "")?
+
+    // Books directory (/books/)
+    std.sys.Fs.make_dir_all("${out_dir}/books")?
+    std.sys.Fs.write_atomic("${out_dir}/books/index.html", home.to_str() ?? "")?
+
+    // About, Support, 404
+    let about = std.bytes.Bytes.with_capacity(2048)
+    push_shell_head(mut about, PageHead { title: "About", desc: "About Seisho Study.", canonical: "/about/", book_slug: "", chapter_num: 0 })
+    about.push_str("<h1>About Seisho Study</h1><p>Seisho Study pairs the classical Japanese Bible (文語訳聖書, Taisho 1917 / Meiji) with the King James Version (KJV) and Berean Standard Bible (BSB), featuring word-level furigana, JMdict/JMnedict glosses, and offline-friendly static pages compiled with Blood.</p>")
+    push_shell_foot(mut about)
+    std.sys.Fs.make_dir_all("${out_dir}/about")?
+    std.sys.Fs.write_atomic("${out_dir}/about/index.html", about.to_str() ?? "")?
+
+    let support = std.bytes.Bytes.with_capacity(2048)
+    push_shell_head(mut support, PageHead { title: "Support", desc: "Support Seisho Study.", canonical: "/support/", book_slug: "", chapter_num: 0 })
+    support.push_str("<h1>Support Seisho Study</h1><p>Seisho Study is a free, open Bible study resource. Share it with others studying the Japanese Scriptures.</p>")
+    push_shell_foot(mut support)
+    std.sys.Fs.make_dir_all("${out_dir}/support")?
+    std.sys.Fs.write_atomic("${out_dir}/support/index.html", support.to_str() ?? "")?
+
+    let not_found = std.bytes.Bytes.with_capacity(2048)
+    push_shell_head(mut not_found, PageHead { title: "Page Not Found", desc: "Page not found.", canonical: "/404.html", book_slug: "", chapter_num: 0 })
+    not_found.push_str("<h1>Page Not Found</h1><p><a href=\"/books/\">Browse all 66 books →</a></p>")
+    push_shell_foot(mut not_found)
+    std.sys.Fs.write_atomic("${out_dir}/404.html", not_found.to_str() ?? "")?
+
+    // Sitemap & robots.txt
+    let sm = std.bytes.Bytes.with_capacity(65536)
+    sm.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n<url><loc>https://www.seishostudy.org/</loc></url>\n<url><loc>https://www.seishostudy.org/books/</loc></url>\n<url><loc>https://www.seishostudy.org/about/</loc></url>\n<url><loc>https://www.seishostudy.org/support/</loc></url>\n")
     for s in summaries {
-        total_chapters += s.chapters
-        total_verses += s.verses
-        index.push_str("<li><a href=\"/${s.slug}/1/\">${escape_html(s.title)}</a> <small>(${s.chapters})</small></li>")
+        sm.push_str("<url><loc>https://www.seishostudy.org/${s.slug}/</loc></url>\n")
+        let c = 1u64
+        while c <= s.chapters {
+            sm.push_str("<url><loc>https://www.seishostudy.org/${s.slug}/${c}/</loc></url>\n")
+            c += 1
+        }
     }
-    index.push_str("</ul></body></html>\n")
-    std.sys.Fs.write_atomic("${out_dir}/index.html", index.to_str() ?? "")?
+    sm.push_str("</urlset>\n")
+    std.sys.Fs.write_atomic("${out_dir}/sitemap.xml", sm.to_str() ?? "")?
+    std.sys.Fs.write_atomic("${out_dir}/robots.txt", "User-agent: *\nAllow: /\nSitemap: https://www.seishostudy.org/sitemap.xml\n")?
 
     (summaries.len(), total_chapters, total_verses)
 }
@@ -176,7 +387,7 @@ pub fn build_all(data_dir: str, out_dir: str) -> (u64, u64, u64) needs { std.sys
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let t0 = std.perf.now_ns()
     let stats = provide { std.tasks.PoolTasks } {
-        build_all("../src/data", "../out-blood")?
+        build_all("../src/data", "../public", "../out-blood")?
     }
     let elapsed_ms = (std.perf.now_ns() - t0) / 1000000
     std.sys.Stdio.write_out("Seisho Blood SSG: built ${stats.0} books, ${stats.1} chapters, ${stats.2} verses into out-blood/ in ${elapsed_ms} ms\n")?

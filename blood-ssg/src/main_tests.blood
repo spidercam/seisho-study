@@ -1,6 +1,22 @@
 namespace seisho_ssg
 
-test "render_chapter_html emits ruby furigana and navigation links" {
+test "canonical_books covers all 66 books of the Bible" {
+    let books = seisho_ssg.books.canonical_books()
+    assert books.len() == 66
+    assert books[0].slug == "genesis"
+    assert !books[0].is_nt
+    assert books[39].slug == "matthew"
+    assert books[39].is_nt
+    assert books[65].slug == "revelation"
+}
+
+test "render_chapter_html emits parallel Japanese ruby, gloss hooks, and KJV" {
+    let meta = seisho_ssg.books.BookMeta {
+        slug: "jude"
+        en_name: "Jude"
+        ja_name: "ユダの書"
+        is_nt: true
+    }
     let ch = Chapter {
         number: 1
         editions: [
@@ -20,9 +36,11 @@ test "render_chapter_html emits ruby furigana and navigation links" {
                 ]]
             }
         ]
+        kjv: [KjvVerse { n: 1, text: "Jude, the servant of Jesus Christ" }]
     }
-    let res = render_chapter_html("jude", "ユダの書", ch, 1)
+    let res = render_chapter_html(meta, ch, "/3-john/", "/revelation/1/")
     assert res.1 == 1
-    assert res.0.contains("<ruby>僕<rt>しもべ</rt></ruby>なり")
-    assert res.0.contains("id=\"v1\"")
+    assert res.0.contains("<span class=\"tok\" data-g=\"僕|しもべ\"><ruby>僕<rt>しもべ</rt></ruby></span>なり")
+    assert res.0.contains("Jude, the servant of Jesus Christ")
+    assert res.0.contains("href=\"/revelation/1/\"")
 }
