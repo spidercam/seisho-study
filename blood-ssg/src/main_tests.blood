@@ -1,0 +1,28 @@
+namespace seisho_ssg
+
+test "render_chapter_html emits ruby furigana and navigation links" {
+    let ch = Chapter {
+        number: 1
+        editions: [
+            Edition {
+                id: "taisho"
+                label: "大正改訳"
+                year: "1917"
+                book: "ユダの書"
+                paragraphs: [[
+                    Verse {
+                        n: 1
+                        tokens: [
+                            Token { t: "word", s: "僕", r: "しもべ", g: "僕|しもべ" }
+                            Token { t: "text", s: "なり" }
+                        ]
+                    }
+                ]]
+            }
+        ]
+    }
+    let res = render_chapter_html("jude", "ユダの書", ch, 1)
+    assert res.1 == 1
+    assert res.0.contains("<ruby>僕<rt>しもべ</rt></ruby>なり")
+    assert res.0.contains("id=\"v1\"")
+}

@@ -18,6 +18,7 @@
 # next.js
 /.next/
 /out/
+/out-blood/
 
 # Downloaded by scripts/fetch-fonts.mjs.
 /src/fonts/Furifont*VF.woff2
@@ -52,3 +53,8 @@ next-env.d.ts
 
 # Local-only edition previews
 /.dev-data/
+
+# Blood incremental store
+.blood/
+blood/.blood/
+blood-ssg/.blood/

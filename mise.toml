@@ -10,12 +10,16 @@ pnpm = "12"
 lockfile = true
 
 [env]
-_.path = ["{{config_root}}/node_modules/.bin"]
+_.path = ["{{config_root}}/node_modules/.bin", "{{env.HOME}}/.blood/bin"]
 
 [tasks.dev]
 description = "Start the Next.js dev server on http://127.0.0.1:3847"
 run = "pnpm dev"
 raw = true
+
+[tasks."build:blood-ssg"]
+description = "Build all 1,189 chapters into out-blood/ using the Blood SSG"
+run = "cd blood-ssg && blood check && blood lint && blood test && blood run --release"
 
 [tasks.verify]
 description = "Lint, typecheck, test, build and verify the reader and generated files"

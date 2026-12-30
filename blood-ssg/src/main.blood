@@ -1,0 +1,184 @@
+namespace seisho_ssg
+
+@derive(std.Json)
+pub struct Token {
+    pub t: str = ""
+    pub s: str = ""
+    pub r: str = ""
+    pub g: str = ""
+}
+
+@derive(std.Json)
+pub struct Verse {
+    pub n: u64 = 0
+    pub tokens: Vec<Token> = []
+}
+
+@derive(std.Json)
+pub struct Edition {
+    pub id: str = ""
+    pub label: str = ""
+    pub year: str = ""
+    pub book: str = ""
+    pub paragraphs: Vec<Vec<Verse>> = []
+}
+
+@derive(std.Json)
+pub struct Chapter {
+    pub number: u64 = 0
+    pub editions: Vec<Edition> = []
+}
+
+@derive(std.Json)
+pub struct BookData {
+    pub book: str = ""
+    pub chapters: Vec<Chapter> = []
+}
+
+pub struct BookSummary {
+    pub slug: str
+    pub title: str
+    pub chapters: u64
+    pub verses: u64
+    pub error: str = ""
+}
+
+pub fn escape_html(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let i = 0u64
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == '&' {
+            out.push_str("&amp;")
+        } else if b == '<' {
+            out.push_str("&lt;")
+        } else if b == '>' {
+            out.push_str("&gt;")
+        } else if b == '"' {
+            out.push_str("&quot;")
+        } else {
+            out.push_byte(b)
+        }
+        i += 1
+    }
+    out.to_str() ?? s.clone()
+}
+
+pub fn render_chapter_html(slug: str, book_title: str, ch: Chapter, total_chapters: u64) -> (str, u64) {
+    let out = std.bytes.Bytes.with_capacity(8192)
+    let title = "${escape_html(book_title)} 第${ch.number}章"
+    out.push_str("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
+    out.push_str(title)
+    out.push_str(" — Seisho Study</title><style>body{max-width:44rem;margin:2rem auto;padding:0 1rem;font:18px/1.9 serif;color:#1c1917;background:#fafaf9}nav{display:flex;justify-content:space-between;margin:1.5rem 0;font-family:system-ui,sans-serif;font-size:14px}a{color:#2563eb;text-decoration:none}sup{color:#78716c;margin-right:.25em;font-size:.75em}rt{font-size:.6em;color:#57534e}</style></head><body><nav><a href=\"/\">← All Books</a><span>")
+    out.push_str(title)
+    out.push_str("</span><span>")
+    if ch.number > 1 {
+        out.push_str("<a href=\"/${slug}/${ch.number - 1}/\">← Prev</a> ")
+    }
+    if ch.number < total_chapters {
+        out.push_str("<a href=\"/${slug}/${ch.number + 1}/\">Next →</a>")
+    }
+    out.push_str("</span></nav><main><article><h1>")
+    out.push_str(title)
+    out.push_str("</h1>")
+
+    let verse_count = 0u64
+    if !ch.editions.is_empty() {
+        let ed = ch.editions[0]
+        for para in ed.paragraphs {
+            out.push_str("<p>")
+            for v in para {
+                verse_count += 1
+                out.push_str("<span id=\"v${v.n}\"><sup>${v.n}</sup>")
+                for tok in v.tokens {
+                    if !tok.r.is_empty() {
+                        out.push_str("<ruby>")
+                        out.push_str(escape_html(tok.s))
+                        out.push_str("<rt>")
+                        out.push_str(escape_html(tok.r))
+                        out.push_str("</rt></ruby>")
+                    } else {
+                        out.push_str(escape_html(tok.s))
+                    }
+                }
+                out.push_str("</span> ")
+            }
+            out.push_str("</p>")
+        }
+    }
+
+    out.push_str("</article></main></body></html>\n")
+    let html = out.to_str() ?? ""
+    (html, verse_count)
+}
+
+priv fn build_book(data_dir: str, out_dir: str, filename: str) -> BookSummary needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let slug = filename[0..filename.len() - 5].clone()
+    let raw = std.sys.Fs.read_text("${data_dir}/${filename}")?
+    let book = std.json.decode<BookData>(raw)?
+    let total = book.chapters.len()
+    let verses = 0u64
+    for ch in book.chapters {
+        let dir = "${out_dir}/${slug}/${ch.number}"
+        std.sys.Fs.make_dir_all(dir)?
+        let rendered = render_chapter_html(slug, book.book, ch, total)
+        verses += rendered.1
+        std.sys.Fs.write_atomic("${dir}/index.html", rendered.0)?
+    }
+    BookSummary {
+        slug: slug
+        title: book.book
+        chapters: total
+        verses: verses
+    }
+}
+
+pub fn build_all(data_dir: str, out_dir: str) -> (u64, u64, u64) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+    let files: Vec<str> = []
+    for entry in std.sys.Fs.list(data_dir)? {
+        if entry.name.ends_with(".json") {
+            files.push(entry.name.clone())
+        }
+    }
+    std.sys.Fs.make_dir_all(out_dir)?
+
+    let raw_summaries = std.tasks.par_map(files) { f =>
+        build_book(data_dir, out_dir, f) catch {
+            std.sys.IoError { .. } => BookSummary { slug: "", title: "", chapters: 0, verses: 0, error: "io error reading ${f}" }
+            std.Malformed { .. } => BookSummary { slug: "", title: "", chapters: 0, verses: 0, error: "malformed utf8 in ${f}" }
+            std.json.Bad { .. } => BookSummary { slug: "", title: "", chapters: 0, verses: 0, error: "bad json in ${f}" }
+        }
+    }
+    let summaries: Vec<BookSummary> = []
+    for s in move raw_summaries {
+        if !s.error.is_empty() {
+            std.sys.Stdio.write_err_bytes("seisho-ssg warning: ${s.error}\n")?
+        } else if !s.slug.is_empty() {
+            summaries.push(move s)
+        }
+    }
+
+    let index = std.bytes.Bytes.with_capacity(8192)
+    index.push_str("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Seisho Study (Blood SSG)</title><style>body{max-width:48rem;margin:2rem auto;padding:0 1rem;font:16px/1.6 system-ui,sans-serif}ul{columns:3;list-style:none;padding:0}li{margin:.35rem 0}a{color:#2563eb;text-decoration:none}</style></head><body><h1>Seisho Study — 66 Books</h1><ul>")
+    let total_chapters = 0u64
+    let total_verses = 0u64
+    for s in summaries {
+        total_chapters += s.chapters
+        total_verses += s.verses
+        index.push_str("<li><a href=\"/${s.slug}/1/\">${escape_html(s.title)}</a> <small>(${s.chapters})</small></li>")
+    }
+    index.push_str("</ul></body></html>\n")
+    std.sys.Fs.write_atomic("${out_dir}/index.html", index.to_str() ?? "")?
+
+    (summaries.len(), total_chapters, total_verses)
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let t0 = std.perf.now_ns()
+    let stats = provide { std.tasks.PoolTasks } {
+        build_all("../src/data", "../out-blood")?
+    }
+    let elapsed_ms = (std.perf.now_ns() - t0) / 1000000
+    std.sys.Stdio.write_out("Seisho Blood SSG: built ${stats.0} books, ${stats.1} chapters, ${stats.2} verses into out-blood/ in ${elapsed_ms} ms\n")?
+    0
+}
