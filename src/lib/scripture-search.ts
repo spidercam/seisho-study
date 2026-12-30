@@ -21,6 +21,8 @@ import {
   type Translation,
 } from "@/lib/chapter";
 
+import { loadWasmScanner, type WasmScanner } from "@/lib/seishoscan-wasm";
+
 export type Concordance = {
   lemma: string;
   dictionaryReading: string;
@@ -181,6 +183,7 @@ export function scanSearch(
   plan: Plan,
   files: Partial<SearchFiles>,
   failed: FileName[],
+  wasm?: WasmScanner | null,
 ) {
   const {
     requiredBuckets,
@@ -225,9 +228,33 @@ export function scanSearch(
       if (failed.includes(name)) continue;
       break;
     }
-    const keyReadings = needsReadingsFor(key)
-      ? new Map(files[readingFile(key)])
+    const readingFileData = needsReadingsFor(key)
+      ? files[readingFile(key)]
       : undefined;
+    const keyReadings = readingFileData ? new Map(readingFileData) : undefined;
+    const wasmEnglish =
+      !isJaQuery && parsedEnglish && wasm
+        ? wasm.scanEnglish(
+            books as [number, string[][]][],
+            parsedEnglish.highlightTerms,
+          )
+        : null;
+    const wasmSurface =
+      isJaQuery && !concordance && wasm
+        ? wasm.scanJapanese(
+            books as [number, SearchJaVerse[][]][],
+            jaNeedles,
+            "surface",
+          )
+        : null;
+    const wasmReadings =
+      isJaQuery &&
+      !concordance &&
+      readingFileData &&
+      kanaNeedles.length > 0 &&
+      wasm
+        ? wasm.scanJapanese(readingFileData, kanaNeedles, "reading")
+        : null;
     const matches = new Map<number, string>();
     if (concordance) {
       const words = wordFile(key, needsMeijiNt);
@@ -259,6 +286,9 @@ export function scanSearch(
       const readingChapters = keyReadings?.get(bookIndex);
       const positions: BookMatches["positions"] = [];
       const fallbackPositions: BookMatches["positions"] = [];
+      let surfaceRow = wasmSurface?.bookStarts.get(bookIndex);
+      let readingRow = wasmReadings?.bookStarts.get(bookIndex);
+      let englishRow = wasmEnglish?.bookStarts.get(bookIndex);
 
       for (let chIdx = 0; chIdx < chapters.length; chIdx++) {
         const verses = chapters[chIdx];
@@ -266,24 +296,47 @@ export function scanSearch(
         if (isJapaneseChapter(verses)) {
           const jaVerses = verses;
           const readingVerses = readingChapters?.[chIdx];
-          const surfaces = concordance ? undefined : surfaceTexts(jaVerses);
-          const readings = readingVerses && readingTexts(readingVerses);
+          const useWasmSurface = wasmSurface && surfaceRow !== undefined;
+          const useWasmReading =
+            wasmReadings &&
+            readingRow !== undefined &&
+            readingVerses !== undefined;
+          const surfaces =
+            concordance || useWasmSurface ? undefined : surfaceTexts(jaVerses);
+          const readings =
+            useWasmReading || !readingVerses
+              ? undefined
+              : readingTexts(readingVerses);
           for (let vPos = 0; vPos < jaVerses.length; vPos++) {
             const verseNum = jaVerses[vPos][0];
             const matchedWord =
               concordance &&
               matches.get((bookIndex * 1000 + chIdx + 1) * 1000 + verseNum);
-            const surfaceHit = surfaces
-              ? jaNeedles.every((needle) => surfaces[vPos].includes(needle))
-              : !!matchedWord;
-            const reading = readings?.[vPos];
-            const readingTextMatch =
-              !surfaceHit &&
-              reading !== undefined &&
-              kanaNeedles.length > 0 &&
-              kanaNeedles.every((needle) => reading.includes(needle))
-                ? readingVerses?.[vPos]?.[1]
-                : undefined;
+            const surfaceHit =
+              wasmSurface && surfaceRow !== undefined
+                ? wasmSurface.scores[surfaceRow] > 0
+                : surfaces
+                  ? jaNeedles.every((needle) => surfaces[vPos].includes(needle))
+                  : !!matchedWord;
+            if (surfaceRow !== undefined) surfaceRow++;
+
+            let readingTextMatch: string | undefined;
+            if (!surfaceHit && readingVerses && kanaNeedles.length > 0) {
+              if (wasmReadings && readingRow !== undefined) {
+                if (wasmReadings.scores[readingRow] > 0) {
+                  readingTextMatch = readingVerses[vPos]?.[1];
+                }
+              } else {
+                const reading = readings?.[vPos];
+                if (
+                  reading !== undefined &&
+                  kanaNeedles.every((needle) => reading.includes(needle))
+                ) {
+                  readingTextMatch = readingVerses[vPos]?.[1];
+                }
+              }
+            }
+            if (readingRow !== undefined && readingVerses) readingRow++;
 
             if (surfaceHit || readingTextMatch) {
               positions.push({
@@ -296,11 +349,19 @@ export function scanSearch(
           }
         } else if (parsedEnglish) {
           const enTexts = verses;
-          const lowercase = englishTexts(enTexts);
+          const useWasmEnglish = wasmEnglish && englishRow !== undefined;
+          const lowercase = useWasmEnglish ? undefined : englishTexts(enTexts);
           for (let vIdx = 0; vIdx < enTexts.length; vIdx++) {
             const enText = enTexts[vIdx];
+            const rowIndex = englishRow;
+            if (englishRow !== undefined) englishRow++;
             if (!enText) continue;
-            const score = matchEnglishVerse(lowercase[vIdx], parsedEnglish);
+            const score =
+              wasmEnglish && rowIndex !== undefined
+                ? wasmEnglish.scores[rowIndex]
+                : lowercase
+                  ? matchEnglishVerse(lowercase[vIdx], parsedEnglish)
+                  : 0;
             if (score === 2) {
               hasExactEnglish = true;
               positions.push({ chapter: chIdx + 1, offset: vIdx });
@@ -428,6 +489,10 @@ export function createSearchSession(
   publish: (response: SearchResponse) => void,
 ) {
   const files: Partial<SearchFiles> = {};
+  let wasm: WasmScanner | null = null;
+  void loadWasmScanner().then((scanner) => {
+    wasm = scanner;
+  });
   let current = 0;
   let cached: { key: string; matches: Matches } | undefined;
   return (request: SearchRequest) => {
@@ -457,7 +522,7 @@ export function createSearchSession(
     }
     let matches = cached?.key === key ? cached.matches : undefined;
     function update(rescan: boolean) {
-      if (rescan || !matches) matches = scanSearch(plan, files, failed);
+      if (rescan || !matches) matches = scanSearch(plan, files, failed, wasm);
       // Only reuse a scan once every primary bucket succeeded.
       if (primaryNames.every((name) => files[name])) cached = { key, matches };
       const page = selectPage(matches, request, plan);
