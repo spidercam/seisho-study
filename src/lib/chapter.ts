@@ -32,10 +32,10 @@ export function expandGloss(entry: CompactGloss): Gloss {
   };
 }
 
-export type TextToken = { t: "text"; s: string };
-export type WordToken = { t: "word"; s: string; r?: string; g: string };
-export type NameToken = { t: "name"; s: string; g: string };
-export type Token = TextToken | WordToken | NameToken;
+type TextToken = { t: "text"; s: string };
+type WordToken = { t: "word"; s: string; r?: string; g: string };
+type NameToken = { t: "name"; s: string; g: string };
+type Token = TextToken | WordToken | NameToken;
 
 // Compact wire representation serialized into static pages and lazy assets:
 // - plain text: string
@@ -54,7 +54,7 @@ export const translations = {
 } as const;
 export type Translation = keyof typeof translations;
 
-export type KjvVerse = { n: number; text: string };
+type KjvVerse = { n: number; text: string };
 
 export type Edition = {
   id: "taisho" | "meiji" | "kougo";
@@ -668,7 +668,7 @@ export function splitSearchTerms(query: string): string[] {
     .filter(Boolean);
 }
 
-export type ParsedEnglishQuery = {
+type ParsedEnglishQuery = {
   phrases: string[];
   words: string[];
   highlightTerms: string[];

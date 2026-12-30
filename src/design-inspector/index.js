@@ -80,7 +80,7 @@ export function install({
     if (!enabled) return;
     for (const { selector, property, value } of rows) {
       try {
-        const i = sheet.insertRule(selector + "{}", sheet.cssRules.length);
+        const i = sheet.insertRule(`${selector}{}`, sheet.cssRules.length);
         sheet.cssRules[i].style.setProperty(property, value, "important");
       } catch {}
     }
@@ -222,22 +222,20 @@ export function install({
       panel.style.top = "";
       return;
     }
-    panel.style.left =
-      Math.max(0, Math.min(x, innerWidth - panel.offsetWidth)) + "px";
-    panel.style.top =
-      Math.max(0, Math.min(y, innerHeight - panel.offsetHeight)) + "px";
+    panel.style.left = `${Math.max(0, Math.min(x, innerWidth - panel.offsetWidth))}px`;
+    panel.style.top = `${Math.max(0, Math.min(y, innerHeight - panel.offsetHeight))}px`;
   }
   function draw(n, el) {
     n.hidden = !el?.isConnected;
     if (!n.hidden) {
       const { x, y, width, height } = el.getBoundingClientRect();
       if (n === outline)
-        n.dataset.size = Math.round(width) + " × " + Math.round(height);
+        n.dataset.size = `${Math.round(width)} × ${Math.round(height)}`;
       Object.assign(n.style, {
-        left: x + "px",
-        top: y + "px",
-        width: width + "px",
-        height: height + "px",
+        left: `${x}px`,
+        top: `${y}px`,
+        width: `${width}px`,
+        height: `${height}px`,
       });
     }
   }
@@ -256,20 +254,20 @@ export function install({
       b = hoveredEl.getBoundingClientRect();
     const box = node(guides, "div", null, "guide-target");
     Object.assign(box.style, {
-      left: b.left + "px",
-      top: b.top + "px",
-      width: b.width + "px",
-      height: b.height + "px",
+      left: `${b.left}px`,
+      top: `${b.top}px`,
+      width: `${b.width}px`,
+      height: `${b.height}px`,
     });
     const line = (x, y, w, h, label) => {
       const dist = Math.round(Math.max(w, h));
       if (dist <= 0) return;
       const l = node(guides, "div", null, "guide-line");
       Object.assign(l.style, {
-        left: x + "px",
-        top: y + "px",
-        width: Math.max(1, w) + "px",
-        height: Math.max(1, h) + "px",
+        left: `${x}px`,
+        top: `${y}px`,
+        width: `${Math.max(1, w)}px`,
+        height: `${Math.max(1, h)}px`,
       });
       const tag = node(l, "span", String(label ?? dist));
       tag.className = w >= h ? "h" : "v";
@@ -320,10 +318,10 @@ export function install({
       if (w <= 0.5 || h <= 0.5) return;
       const d = node(spacing, "div", null, cls);
       Object.assign(d.style, {
-        left: x + "px",
-        top: y + "px",
-        width: w + "px",
-        height: h + "px",
+        left: `${x}px`,
+        top: `${y}px`,
+        width: `${w}px`,
+        height: `${h}px`,
       });
     };
     const pt = parseFloat(cs.paddingTop) || 0,
@@ -493,14 +491,10 @@ export function install({
       "Compare with original",
       enabled,
     );
-    button(
-      nav,
-      changes ? "Properties" : "Changes (" + rows.length + ")",
-      () => {
-        changes = !changes;
-        render();
-      },
-    );
+    button(nav, changes ? "Properties" : `Changes (${rows.length})`, () => {
+      changes = !changes;
+      render();
+    });
     if (storageError)
       node(main, "p", "Storage unavailable. Draft is in memory only.");
     if (changes) showChanges();
@@ -521,7 +515,7 @@ export function install({
     for (const r of rows) {
       const a = node(main, "article");
       node(a, "strong", r.selector);
-      node(a, "div", r.property + " · " + r.original + " → " + r.value);
+      node(a, "div", `${r.property} · ${r.original} → ${r.value}`);
       button(a, "Reset", () => {
         commit(rows.filter((v) => v !== r));
         render();
@@ -530,7 +524,7 @@ export function install({
     const f = node(main, "footer");
     for (const kind of ["CSS", ...(scss ? ["SCSS"] : []), "Tokens", "Prompt"]) {
       const data = output(rows, kind);
-      const b = button(f, "Copy " + kind, async () => {
+      const b = button(f, `Copy ${kind}`, async () => {
         try {
           await navigator.clipboard.writeText(data);
           b.textContent = "Copied ✓";
@@ -555,7 +549,7 @@ export function install({
     node(
       main,
       "p",
-      el.localName + " " + Array.from(el.classList, (c) => "." + c).join(" "),
+      `${el.localName} ${Array.from(el.classList, (c) => `.${c}`).join(" ")}`,
     );
     node(main, "code", target).title = target;
     const tree = node(main, "section");
@@ -565,10 +559,10 @@ export function install({
     menu(
       tree,
       [
-        ["", "↓ " + children.length],
+        ["", `↓ ${children.length}`],
         ...children.map((c, i) => [
           String(i),
-          i + 1 + " · " + c.localName + " " + c.className,
+          `${i + 1} · ${c.localName} ${c.className}`,
         ]),
       ],
       "",
@@ -584,7 +578,7 @@ export function install({
         ["", "Single"],
         ...Array.from(new Set(matches), (s) => [
           s,
-          "All " + s + " (" + document.querySelectorAll(s).length + ")",
+          `All ${s} (${document.querySelectorAll(s).length})`,
         ]),
       ],
       match,
@@ -635,21 +629,21 @@ export function install({
       const computed = getComputedStyle(subject).getPropertyValue(p).trim();
       const original =
         old?.original ?? (subject === el ? info.read(p) : computed);
-      const row = node(parent, "div", null, "row" + (old ? " changed" : ""));
+      const row = node(parent, "div", null, `row${old ? " changed" : ""}`);
       const label = node(row, "label", p);
       const input = node(row, "input");
       input.value = old?.value ?? original;
       const percent = p === "opacity" && /^([0-9.]+)%?$/.test(input.value);
       if (percent && !input.value.endsWith("%"))
-        input.value = Number((Number(input.value) * 100).toFixed(3)) + "%";
+        input.value = `${Number((Number(input.value) * 100).toFixed(3))}%`;
       if (p === "rotate" && input.value === "none") input.value = "0deg";
-      input.title = p + " · computed " + computed;
-      input.id = "field" + count++;
+      input.title = `${p} · computed ${computed}`;
+      input.id = `field${count++}`;
       label.htmlFor = input.id;
       const options = token ? [] : suggestions(p, info.tokens);
       if (options.length) {
         const list = node(row, "datalist");
-        list.id = "options" + count;
+        list.id = `options${count}`;
         input.setAttribute("list", list.id);
         for (const v of options) node(list, "option").value = v;
       }
@@ -715,7 +709,7 @@ export function install({
         panel.querySelector('[title="Undo"]').disabled = !past.length;
         panel.querySelector('[title="Redo"]').disabled = !future.length;
         panel.querySelector("nav button:last-child").textContent =
-          "Changes (" + rows.length + ")";
+          `Changes (${rows.length})`;
       }
       function finish() {
         if (dirty) {
@@ -859,7 +853,7 @@ export function install({
           );
           render();
         },
-        "Reset " + p,
+        `Reset ${p}`,
       );
       return { row, input, label, update, finish };
     }
@@ -887,7 +881,7 @@ export function install({
           const separate = split.has(p);
           button(
             node(d, "section"),
-            p + " · " + (separate ? "Independent" : "Linked"),
+            `${p} · ${separate ? "Independent" : "Linked"}`,
             () => {
               if (separate) split.delete(p);
               else split.add(p);
@@ -900,7 +894,7 @@ export function install({
             const box = node(d, "div", null, "box");
             for (const side of ["top", "right", "bottom", "left"]) {
               const m = node(box, "input");
-              m.title = p + "-" + side;
+              m.title = `${p}-${side}`;
               field(d, m.title, target, m);
             }
             node(box, "span", p);

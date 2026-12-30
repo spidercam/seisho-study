@@ -106,7 +106,7 @@ export function ReaderHeader({
             size="icon"
             className="size-10 sm:size-8.5"
             aria-label="Search Japanese or English scripture"
-            title="Search scripture (/ or ⌘K)"
+            title="Search scripture (/ or ⌘K / Ctrl+K)"
             onPointerEnter={onPrefetchSearch}
             onClick={onOpenSearch}
           >

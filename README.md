@@ -27,12 +27,18 @@ In horizontal mode, choose **KJV** (the default) or **BSB** above the verses. Us
 
 | Key | Action |
 | --- | --- |
+| `←` / `→` (`PgDn` / `PgUp`) | Next / previous page in vertical mode |
 | `j` / `k` | Move to the next / previous verse in this chapter |
 | `[` / `]` | Move to the previous / next chapter (across books) |
-| `/` | Open full-text Japanese and English search |
+| `g` | Open the book, chapter and verse picker |
+| `/` or `⌘K` / `Ctrl+K` | Open full-text Japanese and English search |
 | `e` | Switch Japanese editions |
 | `p` | Show or hide English |
 | `f` | Show or hide furigana |
+| `c` | Copy the active verse and permalink |
+| `v` | Open the Study Library (bookmarks, notes, vocabulary & plans) |
+| `t` | Toggle light / dark theme |
+| `?` | Show keyboard shortcuts |
 
 ### Studying passages
 

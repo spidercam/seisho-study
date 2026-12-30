@@ -26,7 +26,7 @@ export function controls({
     f.row.classList.add("compact");
     if (name.length > 3) glyph(f.label, name);
     else f.label.dataset.short = name;
-    f.label.title = p + " (drag to scrub · Alt+click to reset)";
+    f.label.title = `${p} (drag to scrub · Alt+click to reset)`;
     f.input.setAttribute("aria-label", p);
     return f;
   }
@@ -106,7 +106,7 @@ export function controls({
         };
         const b = icon(
           seg,
-          "Align " + name + " to parent",
+          `Align ${name} to parent`,
           "align-" +
             ["start", "center", "end"][i] +
             (vertical ? "-horizontal" : "-vertical"),
@@ -116,7 +116,7 @@ export function controls({
               css.position === "static" ? 0 : parseFloat(css[axis]) || 0;
             set({
               ...(css.position === "static" ? { position: "relative" } : {}),
-              [axis]: Math.round((current + delta) * 100) / 100 + "px",
+              [axis]: `${Math.round((current + delta) * 100) / 100}px`,
             });
           },
           !!el.parentElement && Math.abs(offset()) < 0.5,
@@ -141,7 +141,7 @@ export function controls({
             : a.endsWith("rad")
               ? 180 / Math.PI
               : 1);
-      set({ rotate: degrees + 90 + "deg" });
+      set({ rotate: `${degrees + 90}deg` });
     });
     for (const axis of [0, 1]) {
       icon(
@@ -204,7 +204,7 @@ export function controls({
     ]) {
       const f = compact(dims, p, short);
       const menu = node(f.row, "select", null, "sizing");
-      menu.title = p + " sizing";
+      menu.title = `${p} sizing`;
       for (const [text, v] of [
         ["Sizing", ""],
         ["Fixed", css[p]],
@@ -222,7 +222,7 @@ export function controls({
     }
     if (flex || grid) {
       const layout = bar(d, "pair auto");
-      const matrix = bar(layout, "matrix" + (col ? " column" : ""));
+      const matrix = bar(layout, `matrix${col ? " column" : ""}`);
       const main = grid ? "justify-items" : "justify-content";
       const direction = css.direction === "rtl";
       const reverse = flex && css.flexDirection.endsWith("reverse");
@@ -277,7 +277,7 @@ export function controls({
             ? crossMatch
             : crossMatch &&
               normalize(css.getPropertyValue(main), reverse) === justify;
-          const title = x + " / " + y;
+          const title = `${x} / ${y}`;
           const b = button(
             matrix,
             "",
@@ -396,7 +396,7 @@ export function controls({
       for (const side of sides)
         compact(
           line,
-          "border-" + side + "-radius",
+          `border-${side}-radius`,
           side
             .split("-")
             .map((s) => s[0].toUpperCase())
@@ -431,17 +431,17 @@ export function controls({
     advanced(d, "text-align font-style text-transform text-decoration");
   });
   group("Fill", (d) => {
-    layerTools(d, target + ":fill", "fill", {
+    layerTools(d, `${target}:fill`, "fill", {
       hide: { "background-color": "transparent", "background-image": "none" },
       current: () => ({
         "background-color": css.backgroundColor,
         "background-image": css.backgroundImage,
       }),
     });
-    const gradKey = "fill-grad:" + target;
+    const gradKey = `fill-grad:${target}`;
     const isGrad =
       opened.has(gradKey) ||
-      (!opened.has("fill-solid:" + target) &&
+      (!opened.has(`fill-solid:${target}`) &&
         css.backgroundImage.startsWith("linear-gradient"));
     const modeBar = bar(d, "seg fill-mode");
     button(
@@ -449,7 +449,7 @@ export function controls({
       "Solid",
       () => {
         opened.delete(gradKey);
-        opened.add("fill-solid:" + target);
+        opened.add(`fill-solid:${target}`);
         render();
       },
       "Solid fill",
@@ -460,7 +460,7 @@ export function controls({
       "Gradient",
       () => {
         opened.add(gradKey);
-        opened.delete("fill-solid:" + target);
+        opened.delete(`fill-solid:${target}`);
         render();
       },
       "Linear gradient fill",
@@ -481,7 +481,7 @@ export function controls({
         ctx.fillStyle = css.backgroundColor;
         ctx.fillRect(0, 0, 1, 1);
         const rgba = ctx.getImageData(0, 0, 1, 1).data;
-        color.value = "#" + Array.from(rgba.slice(0, 3), hex).join("");
+        color.value = `#${Array.from(rgba.slice(0, 3), hex).join("")}`;
         alpha.value = Math.round(rgba[3] / 2.55);
       }
       sync();
@@ -531,7 +531,7 @@ export function controls({
     advanced(d, "background-image");
   });
   group("Stroke", (d) => {
-    layerTools(d, target + ":stroke", "stroke", {
+    layerTools(d, `${target}:stroke`, "stroke", {
       hide: { "border-style": "none" },
       current: () => ({
         "border-style": css.borderTopStyle,
@@ -548,7 +548,7 @@ export function controls({
     field(d, "border-style");
   });
   group("Effects", (d) => {
-    layerTools(d, target + ":effects", "effects", {
+    layerTools(d, `${target}:effects`, "effects", {
       hide: { "box-shadow": "none", "backdrop-filter": "none" },
       current: () => ({
         "box-shadow": css.boxShadow,
@@ -581,7 +581,7 @@ export function controls({
         swatches,
         "",
         () => set({ "background-color": c }),
-        "Use as fill · " + c,
+        `Use as fill · ${c}`,
       );
       b.style.background = c;
       b.setAttribute("aria-label", b.title);

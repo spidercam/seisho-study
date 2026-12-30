@@ -96,12 +96,12 @@ test("all Japanese ranges, glosses and English verses agree with the canonical n
       );
       for (const edition of c.editions)
         checkEdition(edition, count, data.glosses, label);
-      assert.deepEqual(c.kjv, kjv.get(c.number), label + " KJV source");
+      assert.deepEqual(c.kjv, kjv.get(c.number), `${label} KJV source`);
       assert.equal(c.kjv.length, count, label);
       assert.equal(bsb[slug][i].length, count, label);
       for (const [j, text] of bsb[slug][i].entries()) {
         const ref = `${label}:${j + 1}`;
-        assert.equal(text.trim() === "", omitted.has(ref), ref + " BSB");
+        assert.equal(text.trim() === "", omitted.has(ref), `${ref} BSB`);
       }
       chapters++;
       verses += count;

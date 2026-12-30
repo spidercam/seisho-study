@@ -95,7 +95,7 @@ export function loadVerseCounts(): Promise<Record<BookName, number[]>> {
   return verseCountsPromise;
 }
 
-export type WordIndex = [
+type WordIndex = [
   lemma: string,
   dictionaryReading: string,
   spelling: string,

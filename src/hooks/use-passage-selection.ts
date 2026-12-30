@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { type CompactEdition, verseHash } from "@/lib/chapter";
 
-export type PassageRange = { start: number; end: number };
+type PassageRange = { start: number; end: number };
 
 export function usePassageSelection(edition: CompactEdition) {
   const [range, setRange] = useState<PassageRange | null>(null);

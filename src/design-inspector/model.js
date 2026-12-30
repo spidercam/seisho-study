@@ -35,19 +35,19 @@ export function suggestions(p, tokens) {
         : /spacing|space|gap|size|padding|margin/i;
   return [
     ...(typeof list === "string" ? list.split(" ").filter(Boolean) : list),
-    ...tokens.filter((t) => pattern.test(t)).map((t) => "var(" + t + ")"),
+    ...tokens.filter((t) => pattern.test(t)).map((t) => `var(${t})`),
   ];
 }
 export function selectors(el) {
   const tag = el.localName,
-    classes = Array.from(el.classList, (c) => "." + CSS.escape(c));
+    classes = Array.from(el.classList, (c) => `.${CSS.escape(c)}`);
   const path = [];
   for (let n = el; n; n = n.parentElement) {
     if (
       n.id &&
-      document.querySelectorAll("#" + CSS.escape(n.id)).length === 1
+      document.querySelectorAll(`#${CSS.escape(n.id)}`).length === 1
     ) {
-      path.unshift("#" + CSS.escape(n.id));
+      path.unshift(`#${CSS.escape(n.id)}`);
       break;
     }
     path.unshift(
@@ -122,10 +122,10 @@ export function output(rows, kind) {
     )
       continue;
     if (!blocks.has(selector)) blocks.set(selector, []);
-    blocks.get(selector).push("  " + property + ": " + value + ";");
+    blocks.get(selector).push(`  ${property}: ${value};`);
   }
   return Array.from(
     blocks,
-    ([selector, lines]) => selector + " {\n" + lines.join("\n") + "\n}",
+    ([selector, lines]) => `${selector} {\n${lines.join("\n")}\n}`,
   ).join("\n\n");
 }

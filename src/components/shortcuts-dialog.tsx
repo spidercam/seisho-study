@@ -34,7 +34,10 @@ export function ShortcutsDialog({
         { keys: ["j", "k"], description: "Next / previous verse" },
         { keys: ["[", "]"], description: "Previous / next chapter" },
         { keys: ["g"], description: "Open book, chapter & verse picker" },
-        { keys: ["/", "⌘K"], description: "Search scripture or jump to verse" },
+        {
+          keys: ["/", "⌘K", "Ctrl+K"],
+          description: "Search scripture or jump to verse",
+        },
       ],
     },
     {
