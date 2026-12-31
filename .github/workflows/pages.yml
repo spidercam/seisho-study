@@ -6,13 +6,15 @@ on:
     paths-ignore:
       - README.md
       - .github/dependabot.yml
+  pull_request:
+    branches: [master]
   workflow_dispatch:
 
 # Deployments should finish. A newer push waits instead of cancelling the one
-# already publishing.
+# already publishing; PR runs cancel superseded runs.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -34,7 +36,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          check-latest: true
           cache: pnpm
 
       - name: Configure Pages
@@ -63,8 +64,19 @@ jobs:
           # reports an empty base path, and the export stays at the root.
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
 
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright system dependencies
+        run: pnpm exec playwright install-deps chromium
+
       - name: Install Playwright Chromium headless shell
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --only-shell chromium
 
       - name: E2E tests
         run: pnpm test:e2e
@@ -75,11 +87,13 @@ jobs:
       - name: Verify generated chapter data and fonts are up to date
         run: git diff --exit-code -- src/data/ src/fonts/
 
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      - if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: out
 
   deploy:
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
