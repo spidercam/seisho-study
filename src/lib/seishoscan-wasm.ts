@@ -4,6 +4,7 @@ import {
   normalizeJapaneseSearch,
   type SearchJaVerse,
 } from "@/lib/chapter";
+import { withBasePath } from "@/lib/site";
 
 type SeishoscanExports = {
   memory: WebAssembly.Memory;
@@ -214,7 +215,7 @@ export function loadWasmScanner(): Promise<WasmScanner | null> {
   }
   cachedScannerPromise = (async () => {
     try {
-      const response = await fetch(WASM_URL);
+      const response = await fetch(withBasePath(WASM_URL));
       if (!response.ok) return null;
       let instance: WebAssembly.Instance;
       if (typeof WebAssembly.instantiateStreaming === "function") {

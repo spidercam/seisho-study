@@ -4,6 +4,7 @@ try {
   // Fallback when sw-version.js has not been generated.
 }
 
+const CACHE_PREFIX = "seisho-study-";
 const CACHE_VERSION = self.__SW_CACHE_VERSION || "seisho-study-v2";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
@@ -65,7 +66,10 @@ self.addEventListener("activate", (event) => {
         Promise.all(
           keys
             .filter(
-              (key) => !key.startsWith(CACHE_VERSION) && key !== PINNED_CACHE,
+              (key) =>
+                key.startsWith(CACHE_PREFIX) &&
+                !key.startsWith(CACHE_VERSION) &&
+                key !== PINNED_CACHE,
             )
             .map((key) => caches.delete(key)),
         ),
