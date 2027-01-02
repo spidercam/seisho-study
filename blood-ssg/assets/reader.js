@@ -27,7 +27,11 @@
 
   // Theme, furigana, English translation, font size
   const themes = ["light", "sepia", "dark"];
-  let theme = localStorage.getItem(LS.theme) || "light";
+  let theme =
+    localStorage.getItem(LS.theme) ||
+    (window.matchMedia?.("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light");
   let furi = localStorage.getItem(LS.furi) || "on";
   let enMode = localStorage.getItem(LS.en) || "kjv";
   let fs = Number(localStorage.getItem(LS.fs) || "18");
