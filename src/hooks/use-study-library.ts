@@ -48,10 +48,31 @@ const HIGHLIGHTS_KEY = "seisho-study-highlights-v1";
 const PROGRESS_KEY = "seisho-study-progress-v1";
 const PLAN_KEY = "seisho-study-plan-v1";
 
-const listeners = new Set<() => void>();
+type StudyStorageKey =
+  | typeof KNOWN_KEY
+  | typeof BOOKMARKS_KEY
+  | typeof VOCAB_KEY
+  | typeof NOTES_KEY
+  | typeof HIGHLIGHTS_KEY
+  | typeof PROGRESS_KEY
+  | typeof PLAN_KEY;
 
-function notifyListeners() {
-  for (const listener of listeners) listener();
+const ALL_STUDY_KEYS: ReadonlySet<StudyStorageKey> = new Set<StudyStorageKey>([
+  KNOWN_KEY,
+  BOOKMARKS_KEY,
+  VOCAB_KEY,
+  NOTES_KEY,
+  HIGHLIGHTS_KEY,
+  PROGRESS_KEY,
+  PLAN_KEY,
+]);
+
+const listeners = new Set<
+  (changedKeys: readonly StudyStorageKey[] | null) => void
+>();
+
+function notifyListeners(changedKeys: readonly StudyStorageKey[] | null) {
+  for (const listener of listeners) listener(changedKeys);
 }
 
 function isValidBook(name: unknown): name is BookName {
@@ -188,7 +209,7 @@ export function readActivePlanId(): ReadingPlanId {
   }
 }
 
-function writeStorage(key: string, value: unknown) {
+function writeStorage(key: StudyStorageKey, value: unknown) {
   try {
     localStorage.setItem(
       key,
@@ -197,7 +218,7 @@ function writeStorage(key: string, value: unknown) {
   } catch {
     // Storage unavailable
   }
-  notifyListeners();
+  notifyListeners([key]);
 }
 
 export function useStudyLibrary() {
@@ -216,21 +237,33 @@ export function useStudyLibrary() {
   const [activePlanId, setActivePlanIdState] = useState<ReadingPlanId>("john");
 
   useEffect(() => {
-    const sync = () => {
-      setKnown(new Set(readKnown()));
-      setBookmarks(readBookmarks());
-      setSavedWords(readSavedWords());
-      setNotes(readNotes());
-      setHighlights(readHighlights());
-      setCompletedChapters(readCompletedChapters());
-      setActivePlanIdState(readActivePlanId());
+    const syncKeys = (changedKeys: readonly StudyStorageKey[] | null) => {
+      const shouldSync = (key: StudyStorageKey) =>
+        changedKeys === null || changedKeys.includes(key);
+      if (shouldSync(KNOWN_KEY)) setKnown(new Set(readKnown()));
+      if (shouldSync(BOOKMARKS_KEY)) setBookmarks(readBookmarks());
+      if (shouldSync(VOCAB_KEY)) setSavedWords(readSavedWords());
+      if (shouldSync(NOTES_KEY)) setNotes(readNotes());
+      if (shouldSync(HIGHLIGHTS_KEY)) setHighlights(readHighlights());
+      if (shouldSync(PROGRESS_KEY))
+        setCompletedChapters(readCompletedChapters());
+      if (shouldSync(PLAN_KEY)) setActivePlanIdState(readActivePlanId());
     };
-    sync();
-    listeners.add(sync);
-    window.addEventListener("storage", sync);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null) {
+        syncKeys(null);
+        return;
+      }
+      if (ALL_STUDY_KEYS.has(event.key as StudyStorageKey)) {
+        syncKeys([event.key as StudyStorageKey]);
+      }
+    };
+    syncKeys(null);
+    listeners.add(syncKeys);
+    window.addEventListener("storage", onStorage);
     return () => {
-      listeners.delete(sync);
-      window.removeEventListener("storage", sync);
+      listeners.delete(syncKeys);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
 
@@ -485,7 +518,7 @@ export function useStudyLibrary() {
       } catch {
         // Storage unavailable
       }
-      notifyListeners();
+      notifyListeners(null);
       return {
         bookmarks: merged.bookmarks.length,
         savedWords: merged.savedWords.length,

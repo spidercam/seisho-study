@@ -44,7 +44,10 @@ function writeOfflineBooks(books: BookName[]) {
   }
 }
 
-function buildBookOfflineUrls(book: BookName, chapterCount: number): string[] {
+export function buildBookOfflineUrls(
+  book: BookName,
+  chapterCount: number,
+): string[] {
   const slug = bookSlug(book);
   const isNt = testamentFor(book) === testaments[1];
   const urls: string[] = [withBasePath(`/data/b/${slug}.json`)];
@@ -52,6 +55,7 @@ function buildBookOfflineUrls(book: BookName, chapterCount: number): string[] {
   for (let ch = 1; ch <= chapterCount; ch++) {
     urls.push(withBasePath(chapterPath(book, ch)));
     urls.push(withBasePath(`/data/g/${slug}/${ch}.json`));
+    urls.push(withBasePath(`/data/context/${slug}/${ch}.json`));
     if (isNt) {
       urls.push(withBasePath(`/data/m/${slug}/${ch}.json`));
     }

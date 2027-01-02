@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { registerHooks } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { pathToFileURL } from "node:url";
 import { selectPnpm12 } from "../.github/scripts/pnpm-release.mjs";
 import {
   buildSearchChapterTuple,
@@ -488,6 +490,37 @@ describe("chapter helpers", () => {
       /\[Noun\] beginning; first, "origin"<br>Note: Classical<br>usage<br>Ref: John 1:1/,
     );
     assert.equal(cols[2], "seisho-study john");
+  });
+
+  it("includes flashcard context and edition assets in offline book URLs", async () => {
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (specifier.startsWith("@/")) {
+          const target = pathToFileURL(
+            path.join(root, "src", `${specifier.slice(2)}.ts`),
+          ).href;
+          return nextResolve(target, context);
+        }
+        return nextResolve(specifier, context);
+      },
+    });
+    const { buildBookOfflineUrls } = await import("../src/lib/offline.ts");
+    const judeUrls = buildBookOfflineUrls("Jude", 1);
+    assert.deepEqual(judeUrls, [
+      "/data/b/jude.json",
+      "/jude/1/",
+      "/data/g/jude/1.json",
+      "/data/context/jude/1.json",
+      "/data/m/jude/1.json",
+    ]);
+
+    const obadiahUrls = buildBookOfflineUrls("Obadiah", 1);
+    assert.deepEqual(obadiahUrls, [
+      "/data/b/obadiah.json",
+      "/obadiah/1/",
+      "/data/g/obadiah/1.json",
+      "/data/context/obadiah/1.json",
+    ]);
   });
 
   it("schedules spaced-repetition flashcards accurately across ratings", () => {

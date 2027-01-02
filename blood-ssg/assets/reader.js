@@ -290,25 +290,163 @@
     libModal.hidden = false;
   });
 
-  // Full-Text Search Modal (preloads Blood seishoscan.wasm)
+  // Full-Text Search Modal (powered by Blood seishoscan.wasm with JS fallback)
+  const NT_BOOKS = [
+    ["matthew", "Matthew"],
+    ["mark", "Mark"],
+    ["luke", "Luke"],
+    ["john", "John"],
+    ["acts", "Acts"],
+    ["romans", "Romans"],
+    ["1-corinthians", "1 Corinthians"],
+    ["2-corinthians", "2 Corinthians"],
+    ["galatians", "Galatians"],
+    ["ephesians", "Ephesians"],
+    ["philippians", "Philippians"],
+    ["colossians", "Colossians"],
+    ["1-thessalonians", "1 Thessalonians"],
+    ["2-thessalonians", "2 Thessalonians"],
+    ["1-timothy", "1 Timothy"],
+    ["2-timothy", "2 Timothy"],
+    ["titus", "Titus"],
+    ["philemon", "Philemon"],
+    ["hebrews", "Hebrews"],
+    ["james", "James"],
+    ["1-peter", "1 Peter"],
+    ["2-peter", "2 Peter"],
+    ["1-john", "1 John"],
+    ["2-john", "2 John"],
+    ["3-john", "3 John"],
+    ["jude", "Jude"],
+    ["revelation", "Revelation"],
+  ];
+  const NT_BOOK_OFFSET = 39;
+  const QUERY_BUF_SIZE = 1024;
+  const encoder = new TextEncoder();
+
   const searchModal = document.getElementById("search-modal");
   const searchInput = document.getElementById("search-input");
   const searchResults = document.getElementById("search-results");
-  let wasmExports = null;
+  let wasmState = null;
   let kjvNtCache = null;
+  let packedNt = null;
 
   async function ensureWasm() {
-    if (wasmExports) return wasmExports;
+    if (wasmState) return wasmState;
+    if (typeof WebAssembly === "undefined") return null;
     try {
       const res = await fetch("/wasm/seishoscan.wasm");
       if (!res.ok) return null;
       const { instance } = await WebAssembly.instantiate(
         await res.arrayBuffer(),
       );
-      wasmExports = instance.exports;
-      wasmExports.__wasm_call_ctors();
-    } catch {}
-    return wasmExports;
+      const exports = instance.exports;
+      exports.__wasm_call_ctors();
+      const alloc = (bytes) => {
+        const ptr = exports.blood_alloc(Math.max(bytes, 1), 16);
+        if (!ptr) throw new Error("seishoscan allocation failed");
+        return ptr;
+      };
+      wasmState = { exports, alloc, queryPtr: alloc(QUERY_BUF_SIZE) };
+    } catch {
+      wasmState = null;
+    }
+    return wasmState;
+  }
+
+  function packKjvNt(wasm, data) {
+    if (packedNt) return packedNt;
+    const rows = [];
+    let capacity = 0;
+    for (const [bookIdx, chapters] of data) {
+      for (let c = 0; c < chapters.length; c++) {
+        for (let v = 0; v < chapters[c].length; v++) {
+          const text = chapters[c][v] || "";
+          const lower = text.toLowerCase();
+          rows.push({ bookIdx, ch: c + 1, v: v + 1, text, lower });
+          capacity += lower.length * 3;
+        }
+      }
+    }
+    const count = rows.length;
+    const bytes = new Uint8Array(Math.max(capacity, 1));
+    const offsets = new Uint32Array(count + 1);
+    for (let i = 0; i < count; i++) {
+      offsets[i + 1] =
+        offsets[i] +
+        encoder.encodeInto(rows[i].lower, bytes.subarray(offsets[i])).written;
+    }
+    const dataLen = offsets[count];
+    const dataPtr = wasm.alloc(dataLen);
+    const offsetsPtr = wasm.alloc(offsets.byteLength);
+    const scoresPtr = wasm.alloc(count);
+    if (dataLen > 0) {
+      new Uint8Array(wasm.exports.memory.buffer, dataPtr, dataLen).set(
+        bytes.subarray(0, dataLen),
+      );
+    }
+    new Uint32Array(wasm.exports.memory.buffer, offsetsPtr, offsets.length).set(
+      offsets,
+    );
+    packedNt = {
+      rows,
+      count,
+      dataPtr,
+      dataLen,
+      offsetsPtr,
+      offsetsLen: offsets.length,
+      scoresPtr,
+    };
+    return packedNt;
+  }
+
+  function scanWithWasm(wasm, packed, terms) {
+    const encoded = [];
+    for (const term of terms) {
+      const bytes = encoder.encode(term);
+      if (bytes.length > QUERY_BUF_SIZE) return null;
+      const flags =
+        Number(/^[a-z0-9]/.test(term)) + 2 * Number(/[a-z0-9]$/.test(term));
+      encoded.push({ bytes, flags });
+    }
+    const scores = new Uint8Array(
+      wasm.exports.memory.buffer,
+      packed.scoresPtr,
+      packed.count,
+    );
+    scores.fill(2);
+    for (const { bytes, flags } of encoded) {
+      new Uint8Array(
+        wasm.exports.memory.buffer,
+        wasm.queryPtr,
+        bytes.length,
+      ).set(bytes);
+      wasm.exports.scan(
+        packed.dataPtr,
+        packed.dataLen,
+        packed.offsetsPtr,
+        packed.offsetsLen,
+        wasm.queryPtr,
+        bytes.length,
+        packed.scoresPtr,
+        packed.count,
+        flags,
+      );
+    }
+    const finalScores = new Uint8Array(
+      wasm.exports.memory.buffer,
+      packed.scoresPtr,
+      packed.count,
+    );
+    const exact = [];
+    const fallback = [];
+    for (let i = 0; i < packed.count; i++) {
+      const s = finalScores[i];
+      if (s === 2 && exact.length < 40) exact.push(packed.rows[i]);
+      else if (s === 1 && exact.length === 0 && fallback.length < 40)
+        fallback.push(packed.rows[i]);
+    }
+    return exact.length ? exact : fallback;
   }
 
   function openSearch() {
@@ -346,26 +484,47 @@
       searchResults.replaceChildren(p);
       return;
     }
-    const hits = [];
-    for (const [bookIdx, chapters] of kjvNtCache) {
-      for (let c = 0; c < chapters.length; c++) {
-        for (let v = 0; v < chapters[c].length; v++) {
-          const text = chapters[c][v];
-          if (text?.toLowerCase().includes(q)) {
-            hits.push({ bookIdx, ch: c + 1, v: v + 1, text });
-            if (hits.length >= 40) break;
+    const terms = q.split(/\s+/).filter(Boolean);
+    const wasm = await ensureWasm();
+    let hits = null;
+    if (wasm && terms.length > 0) {
+      try {
+        hits = scanWithWasm(wasm, packKjvNt(wasm, kjvNtCache), terms);
+      } catch {
+        hits = null;
+      }
+    }
+    if (!hits) {
+      hits = [];
+      for (const [bookIdx, chapters] of kjvNtCache) {
+        for (let c = 0; c < chapters.length; c++) {
+          for (let v = 0; v < chapters[c].length; v++) {
+            const text = chapters[c][v];
+            const lower = text?.toLowerCase();
+            if (lower && terms.every((t) => lower.includes(t))) {
+              hits.push({ bookIdx, ch: c + 1, v: v + 1, text });
+              if (hits.length >= 40) break;
+            }
           }
+          if (hits.length >= 40) break;
         }
         if (hits.length >= 40) break;
       }
-      if (hits.length >= 40) break;
     }
     if (hits.length) {
       const nodes = hits.map((h) => {
         const div = document.createElement("div");
         div.className = "search-hit";
+        const meta = NT_BOOKS[h.bookIdx - NT_BOOK_OFFSET];
         const small = document.createElement("small");
-        small.textContent = `Book #${h.bookIdx + 1} ${h.ch}:${h.v}`;
+        if (meta) {
+          const link = document.createElement("a");
+          link.href = `/${meta[0]}/${h.ch}/#v${h.v}`;
+          link.textContent = `${meta[1]} ${h.ch}:${h.v}`;
+          small.append(link);
+        } else {
+          small.textContent = `Book #${h.bookIdx + 1} ${h.ch}:${h.v}`;
+        }
         div.append(
           small,
           document.createElement("br"),
