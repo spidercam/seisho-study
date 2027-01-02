@@ -83,8 +83,18 @@
   } else {
     const last = getJson(LS.last, null);
     const slot = document.getElementById("continue-reading");
-    if (last && slot) {
-      slot.innerHTML = `<a class="btn" href="${last.url}">Continue reading: ${last.title} →</a>`;
+    if (
+      last &&
+      slot &&
+      typeof last.url === "string" &&
+      last.url.startsWith("/") &&
+      !last.url.startsWith("//")
+    ) {
+      const link = document.createElement("a");
+      link.className = "btn";
+      link.href = last.url;
+      link.textContent = `Continue reading: ${String(last.title ?? "")} →`;
+      slot.replaceChildren(link);
     }
   }
 
@@ -174,10 +184,26 @@
     popover = document.createElement("div");
     popover.className = "popover";
     if (entry) {
-      const senses = (entry.s || []).map((s) => `<li>${s}</li>`).join("");
-      const meta = `${entry.r ? `${entry.r} · ` : ""}${entry.p || ""} (${entry.src || ""})`;
-      popover.innerHTML = `<h3>${entry.l || tok.textContent}</h3><div class="meta">${meta}</div><ul>${senses}</ul><button class="btn" id="btn-save-vocab" type="button">Save to Vocabulary</button>`;
-      popover.querySelector("#btn-save-vocab")?.addEventListener("click", () => {
+      const heading = document.createElement("h3");
+      heading.textContent = entry.l || tok.textContent || "";
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "meta";
+      metaEl.textContent = `${entry.r ? `${entry.r} · ` : ""}${entry.p || ""} (${entry.src || ""})`;
+
+      const list = document.createElement("ul");
+      for (const s of entry.s || []) {
+        const li = document.createElement("li");
+        li.textContent = String(s);
+        list.append(li);
+      }
+
+      const saveBtn = document.createElement("button");
+      saveBtn.className = "btn";
+      saveBtn.id = "btn-save-vocab";
+      saveBtn.type = "button";
+      saveBtn.textContent = "Save to Vocabulary";
+      saveBtn.addEventListener("click", () => {
         const vocab = getJson(LS.vocab, []);
         if (!vocab.some((v) => v.key === key)) {
           vocab.push({
@@ -190,8 +216,17 @@
         }
         closePopover();
       });
+
+      popover.append(heading, metaEl, list, saveBtn);
     } else {
-      popover.innerHTML = `<h3>${tok.textContent}</h3><div class="meta">${key}</div>`;
+      const heading = document.createElement("h3");
+      heading.textContent = tok.textContent || "";
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "meta";
+      metaEl.textContent = key || "";
+
+      popover.append(heading, metaEl);
     }
     document.body.appendChild(popover);
     const r = tok.getBoundingClientRect();
@@ -207,23 +242,50 @@
     const vocab = getJson(LS.vocab, []);
     const bodyEl = document.getElementById("library-body");
     if (bodyEl) {
-      const bmHtml = bms.length
-        ? bms
-            .map((r) => {
-              const [b, c, v] = r.split(":");
-              return `<li><a href="/${b}/${c}/#v${v || 1}">${r}</a></li>`;
-            })
-            .join("")
-        : "<li>No bookmarks yet. Click any verse number to bookmark it.</li>";
-      const vHtml = vocab.length
-        ? vocab
-            .map(
-              (v) =>
-                `<li><strong>${v.lemma}</strong> (${v.reading}) — ${v.gloss}</li>`,
-            )
-            .join("")
-        : "<li>No saved vocabulary yet. Click any Japanese word to save it.</li>";
-      bodyEl.innerHTML = `<h4>Bookmarks (${bms.length})</h4><ul>${bmHtml}</ul><h4>Saved Vocabulary (${vocab.length})</h4><ul>${vHtml}</ul>`;
+      const bmHeading = document.createElement("h4");
+      bmHeading.textContent = `Bookmarks (${bms.length})`;
+      const bmList = document.createElement("ul");
+      if (bms.length) {
+        for (const r of bms) {
+          const [b, c, v] = String(r).split(":");
+          const li = document.createElement("li");
+          const link = document.createElement("a");
+          link.href = `/${encodeURIComponent(b || "")}/${encodeURIComponent(c || "")}/#v${encodeURIComponent(v || "1")}`;
+          link.textContent = String(r);
+          li.append(link);
+          bmList.append(li);
+        }
+      } else {
+        const li = document.createElement("li");
+        li.textContent =
+          "No bookmarks yet. Click any verse number to bookmark it.";
+        bmList.append(li);
+      }
+
+      const vHeading = document.createElement("h4");
+      vHeading.textContent = `Saved Vocabulary (${vocab.length})`;
+      const vList = document.createElement("ul");
+      if (vocab.length) {
+        for (const v of vocab) {
+          const li = document.createElement("li");
+          const strong = document.createElement("strong");
+          strong.textContent = String(v.lemma ?? "");
+          li.append(
+            strong,
+            document.createTextNode(
+              ` (${String(v.reading ?? "")}) — ${String(v.gloss ?? "")}`,
+            ),
+          );
+          vList.append(li);
+        }
+      } else {
+        const li = document.createElement("li");
+        li.textContent =
+          "No saved vocabulary yet. Click any Japanese word to save it.";
+        vList.append(li);
+      }
+
+      bodyEl.replaceChildren(bmHeading, bmList, vHeading, vList);
     }
     libModal.hidden = false;
   });
@@ -266,8 +328,10 @@
     const q = searchInput.value.trim().toLowerCase();
     if (!searchResults) return;
     if (q.length < 2) {
-      searchResults.innerHTML =
-        "<p>Type at least 2 characters to search (Blood WASM powered)...</p>";
+      const p = document.createElement("p");
+      p.textContent =
+        "Type at least 2 characters to search (Blood WASM powered)...";
+      searchResults.replaceChildren(p);
       return;
     }
     if (!kjvNtCache) {
@@ -277,8 +341,9 @@
       } catch {}
     }
     if (!kjvNtCache) {
-      searchResults.innerHTML =
-        "<p>Search index not present in this build.</p>";
+      const p = document.createElement("p");
+      p.textContent = "Search index not present in this build.";
+      searchResults.replaceChildren(p);
       return;
     }
     const hits = [];
@@ -295,23 +360,40 @@
       }
       if (hits.length >= 40) break;
     }
-    searchResults.innerHTML = hits.length
-      ? hits
-          .map(
-            (h) =>
-              `<div class="search-hit"><small>Book #${h.bookIdx + 1} ${h.ch}:${h.v}</small><br>${h.text}</div>`,
-          )
-          .join("")
-      : "<p>No matches found.</p>";
+    if (hits.length) {
+      const nodes = hits.map((h) => {
+        const div = document.createElement("div");
+        div.className = "search-hit";
+        const small = document.createElement("small");
+        small.textContent = `Book #${h.bookIdx + 1} ${h.ch}:${h.v}`;
+        div.append(
+          small,
+          document.createElement("br"),
+          document.createTextNode(String(h.text ?? "")),
+        );
+        return div;
+      });
+      searchResults.replaceChildren(...nodes);
+    } else {
+      const p = document.createElement("p");
+      p.textContent = "No matches found.";
+      searchResults.replaceChildren(p);
+    }
   });
 
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {
-    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
+    if (
+      e.target &&
+      ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)
+    ) {
       if (e.key === "Escape" && searchModal) searchModal.hidden = true;
       return;
     }
-    if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
+    if (
+      e.key === "/" ||
+      ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")
+    ) {
       e.preventDefault();
       openSearch();
     } else if (e.key === "Escape") {

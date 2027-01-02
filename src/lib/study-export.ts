@@ -56,10 +56,11 @@ export type VerseHighlight = {
 
 function escapeCsvCell(value: string): string {
   const clean = value.replace(/\r?\n/g, " ");
-  if (/[",]/.test(clean)) {
-    return `"${clean.replaceAll('"', '""')}"`;
+  const safe = /^[=+\-@\t\r]/.test(clean) ? `'${clean}` : clean;
+  if (/[",]/.test(safe)) {
+    return `"${safe.replaceAll('"', '""')}"`;
   }
-  return clean;
+  return safe;
 }
 
 function escapeTsvCell(value: string): string {

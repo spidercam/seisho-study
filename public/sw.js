@@ -95,10 +95,43 @@ self.addEventListener("fetch", (event) => {
         if (cached) return cached;
         const response = await fetch(request);
         if (response.ok) {
-          cache.put(request, response.clone());
-          event.waitUntil(trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES));
+          event.waitUntil(
+            cache
+              .put(request, response.clone())
+              .then(() => trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES)),
+          );
         }
         return response;
+      }),
+    );
+    return;
+  }
+
+  // Unhashed WASM search scanner: stale-while-revalidate in STATIC_CACHE.
+  if (url.pathname.startsWith(`${base}/wasm/`)) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        const networkPromise = fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              event.waitUntil(
+                cache
+                  .put(request, response.clone())
+                  .then(() => trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES)),
+              );
+            }
+            return response;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+
+        const fresh = await networkPromise;
+        return fresh ?? new Response("Offline", { status: 503 });
       }),
     );
     return;
@@ -114,8 +147,11 @@ self.addEventListener("fetch", (event) => {
         const networkPromise = fetch(request)
           .then((response) => {
             if (response.ok) {
-              cache.put(request, response.clone());
-              event.waitUntil(trimCache(DATA_CACHE, MAX_DATA_ENTRIES));
+              event.waitUntil(
+                cache
+                  .put(request, response.clone())
+                  .then(() => trimCache(DATA_CACHE, MAX_DATA_ENTRIES)),
+              );
             }
             return response;
           })
@@ -146,8 +182,11 @@ self.addEventListener("fetch", (event) => {
         try {
           const response = await fetch(request);
           if (response.ok) {
-            cache.put(request, response.clone());
-            event.waitUntil(trimCache(PAGE_CACHE, MAX_PAGE_ENTRIES));
+            event.waitUntil(
+              cache
+                .put(request, response.clone())
+                .then(() => trimCache(PAGE_CACHE, MAX_PAGE_ENTRIES)),
+            );
           }
           return response;
         } catch {

@@ -216,7 +216,10 @@ export function loadWasmScanner(): Promise<WasmScanner | null> {
   cachedScannerPromise = (async () => {
     try {
       const response = await fetch(withBasePath(WASM_URL));
-      if (!response.ok) return null;
+      if (!response.ok) {
+        cachedScannerPromise = undefined;
+        return null;
+      }
       let instance: WebAssembly.Instance;
       if (typeof WebAssembly.instantiateStreaming === "function") {
         try {
@@ -236,6 +239,7 @@ export function loadWasmScanner(): Promise<WasmScanner | null> {
       }
       return createWasmScanner(instance);
     } catch {
+      cachedScannerPromise = undefined;
       return null;
     }
   })();

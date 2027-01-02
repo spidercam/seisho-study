@@ -269,6 +269,11 @@ export function Reader({ data }: { data: ChapterPageData }) {
         ? meijiEdition
         : data.edition;
 
+  const allVerses = useMemo(
+    () => edition.paragraphs.flat(),
+    [edition.paragraphs],
+  );
+
   const {
     setRange,
     startRange,
@@ -624,7 +629,6 @@ export function Reader({ data }: { data: ChapterPageData }) {
 
   const copyActiveVerse = useCallback(() => {
     const activeNum = activeVerseRef.current;
-    const allVerses = edition.paragraphs.flat();
     const verse =
       allVerses.find((v) => activeNum >= v.n && activeNum <= (v.end ?? v.n)) ??
       allVerses[0];
@@ -653,9 +657,9 @@ export function Reader({ data }: { data: ChapterPageData }) {
       .catch(() => {});
   }, [
     activeVerseRef,
+    allVerses,
     book,
     chapterNumber,
-    edition.paragraphs,
     english,
     linkEdition,
     showEnglish,
@@ -926,7 +930,7 @@ export function Reader({ data }: { data: ChapterPageData }) {
                 book={book}
                 chapter={chapterNumber}
                 edition={linkEdition}
-                verses={edition.paragraphs.flat()}
+                verses={allVerses}
                 {...selectedRange}
                 english={english}
                 translation={bsbChapter ? translation : "KJV"}
@@ -1195,13 +1199,11 @@ export function Reader({ data }: { data: ChapterPageData }) {
                           verse: activeGloss.verse ?? activeVerseRef.current,
                           edition: edition.id,
                           context: wordContext(
-                            edition.paragraphs
-                              .flat()
-                              .find(
-                                (v) =>
-                                  v.n <= (activeGloss.verse ?? 1) &&
-                                  (v.end ?? v.n) >= (activeGloss.verse ?? 1),
-                              ),
+                            allVerses.find(
+                              (v) =>
+                                v.n <= (activeGloss.verse ?? 1) &&
+                                (v.end ?? v.n) >= (activeGloss.verse ?? 1),
+                            ),
                             activeGloss.glossKey,
                           ),
                         })

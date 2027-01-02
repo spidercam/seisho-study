@@ -24,7 +24,7 @@ import {
   SITE_MODIFIED,
   SITE_NAME,
 } from "@/lib/seo";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, withBasePath } from "@/lib/site";
 
 function truncateExcerpt(text: string, maxLen: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
@@ -106,10 +106,10 @@ export function renderChapter(book: BookName, chapter: string) {
   if (!data) notFound();
 
   const canonical = chapterPath(book, data.chapterNumber);
-  const fullUrl = `${SITE_URL}${canonical}`;
+  const fullUrl = `${SITE_URL}${withBasePath(canonical)}`;
   const jaBook = data.edition.book;
   const modernJaBook = modernJapaneseBookNames[book];
-  const bookUrl = `${SITE_URL}${bookPath(book)}`;
+  const bookUrl = `${SITE_URL}${withBasePath(bookPath(book))}`;
   const bookAlternateNames = [
     ...(jaBook ? [jaBook] : []),
     ...(modernJaBook && modernJaBook !== jaBook ? [modernJaBook] : []),
@@ -140,7 +140,7 @@ export function renderChapter(book: BookName, chapter: string) {
       publisher: {
         "@type": "Organization",
         name: SITE_NAME,
-        url: `${SITE_URL}/`,
+        url: `${SITE_URL}${withBasePath("/")}`,
       },
     },
     {
@@ -150,13 +150,13 @@ export function renderChapter(book: BookName, chapter: string) {
           "@type": "ListItem",
           position: 1,
           name: SITE_NAME,
-          item: `${SITE_URL}/`,
+          item: `${SITE_URL}${withBasePath("/")}`,
         },
         {
           "@type": "ListItem",
           position: 2,
           name: "Books of the Bible",
-          item: `${SITE_URL}/books/`,
+          item: `${SITE_URL}${withBasePath("/books/")}`,
         },
         {
           "@type": "ListItem",

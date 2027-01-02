@@ -464,6 +464,21 @@ describe("chapter helpers", () => {
     assert.match(csv, /"beginning; first, ""origin"""/);
     assert.match(csv, /John 1:1/);
 
+    const formulaCsv = formatVocabularyCsv([
+      {
+        ...sample[0],
+        lemma: "=SUM(A1:A2)",
+        reading: "+1+1",
+        pos: "-cmd",
+        senses: ["@risk"],
+        note: "\tformula, with comma",
+      },
+    ]);
+    assert.match(
+      formulaCsv,
+      /\n'=SUM\(A1:A2\),'\+1\+1,'-cmd,'@risk,"'\tformula, with comma",John 1:1,jmdict$/,
+    );
+
     const tsv = formatVocabularyAnkiTsv(sample);
     const cols = tsv.split("\t");
     assert.equal(cols.length, 3);
